@@ -4,7 +4,7 @@
 verdad del proyecto. `HANDOVER.md` y `NEXT-SESSION.md` son históricos y están
 desactualizados — no mandan.*
 
-**Última actualización: 2026-10-13.**
+**Última actualización: 2026-11-27.**
 
 ---
 
@@ -38,7 +38,8 @@ SaaS de operaciones para centros de buceo y operaciones de charter. Bilingüe
 > unreliable wifi»*. El arreglo del arranque desde el binario no es más barato
 > de lo que creíamos: es **más urgente**.
 >
-> iOS sigue sin publicar: binario 162001 en revisión.
+> iOS sigue sin publicar: binario **229001 enviado a revisión el 27/11**, con
+> captura. Hasta 48 h.
 
 Lo construye **Franco Roca (Fran)** — ex instructor de buceo (Fiji, Tailandia,
 BVI), hoy en Mar del Plata. **No programa.** Claude escribe todo el código;
@@ -54,7 +55,7 @@ Objetivo: USD 1.500/mes de ingreso semi-pasivo.
 | | |
 |---|---|
 | **Código** | esta carpeta (`~/dive-app-v2`) |
-| **Memoria del proyecto** | el vault de Obsidian en `~/Desktop/AI Projects/Fran´s Vult` |
+| **Memoria del proyecto** | el vault de Obsidian en `~/Desktop/AI Projects/Frans Vult` |
 | Web app | Render, servicio con URL `dive-app-v2.onrender.com` |
 | Landing | **`sevenseasops.com/landing.html`**, y **tecleando el dominio pelado se llega ahí**: la raíz sirve `index.html` pero ese archivo redirige. Ver abajo |
 | Base y auth | Supabase, proyecto `ggtbxjwstkuhnabwpgdz`, región `sa-east-1` |
@@ -71,7 +72,7 @@ Empezar por `Home.md`, después `Convenciones del vault.md` y
 `Datos canónicos.md`.
 
 Si el vault no está montado en la sesión, pedirle a Fran que lo agregue con
-`/add-dir "C:\Users\franc\Desktop\AI Projects\Fran´s Vult"`.
+`/add-dir "C:\Users\franc\Desktop\AI Projects\Frans Vult"`.
 
 ---
 
@@ -122,7 +123,7 @@ instrucción permanente de Fran. Ver `Operativa/Cerrar un cambio.md`.
 **El chequeo de la bóveda es un solo comando, y está en Node:**
 
 ```bash
-cd "/c/Users/franc/Desktop/AI Projects/Fran´s Vult" && node "_scripts/salud-boveda.js"
+cd "/c/Users/franc/Desktop/AI Projects/Frans Vult" && node "_scripts/salud-boveda.js"
 ```
 
 O diciendo «chequeá la bóveda» (skill `seven-seas-salud-boveda`). Mira la bóveda
@@ -1351,17 +1352,22 @@ personas en tres plataformas, no de un Apple ID. Es el caso de **Enterprise
 Services, 3.1.3(c)**. La respuesta a las cinco preguntas está en
 `_apple/respuesta-2.1b-2026-10-11.md`.
 
-> [!important] Un arreglo del `index.html` NO necesita binario nuevo
-> `capacitor.config.json` tiene `server.url = https://dive-app-v2.onrender.com`,
-> así que **la app nativa carga su interfaz del servidor**. Cualquier cambio del
-> `index.html` llega al iPhone del revisor en cuanto Render despliega, con el
-> binario que ya está en App Store Connect. **El que está en revisión es
-> `162001`, versión 1.0** — medido por Fran en App Store Connect el 14/10. Acá
-> decía `161001`, que era de un envío anterior y quedó sin actualizar.
+> [!danger] HOY ES AL REVÉS: **cada arreglo del `index.html` SÍ necesita binario
+> nuevo.** `server.url` se sacó el 14/10, así que la app nativa ya **no** carga
+> del servidor: arranca de sus propios archivos. El binario **es** la app, y lo
+> que se envía es exactamente lo que recibe el usuario. En revisión hoy está el
+> **229001** (enviado el 27/11, con captura).
 >
-> **Y esto deja de ser cierto en cuanto la app arranque del binario**, que es el
-> cambio del 14/10: desde ahí el binario **es** la app, y la build que se envía
-> es exactamente lo que recibe el usuario.
+> Lo de abajo describe cómo funcionaba **antes** del 14/10 y se conserva sólo
+> porque explica las once semanas anteriores. **No es un procedimiento.**
+
+> [!important] ~~Un arreglo del `index.html` NO necesita binario nuevo~~ — superado el 14/10
+> `capacitor.config.json` tenía `server.url = https://dive-app-v2.onrender.com`,
+> así que **la app nativa cargaba su interfaz del servidor**. Cualquier cambio del
+> `index.html` llegaba al iPhone del revisor en cuanto Render desplegaba, con el
+> binario que ya estaba en App Store Connect. El que estaba en revisión entonces
+> era `162001`, versión 1.0 — medido por Fran el 14/10. Acá decía `161001`, que
+> era de un envío anterior y quedó sin actualizar.
 >
 > Primero dije «hay que enviar la build 2026-10-11f» — **mal**. `2026-10-11f` es
 > el build **web**; el único número que App Store Connect conoce es el del
@@ -1562,9 +1568,27 @@ cinco fallos que un cliente habría encontrado por nosotros. Los cinco están en
 > `capacitor.config.json`.** El «orden obligado» que yo había escrito —Apple →
 > Capacitor a `/index.html` → landing a la raíz— **no hace falta**, salía del
 > diagnóstico equivocado.
-- **iOS: NO hay nada en revisión** (al 26/10, con captura). El tercer envío del
-  binario **162001** se mandó ese día y **Fran lo retiró el mismo día**: la
-  versión 1.0 figura como *Eliminado*. Los dos envíos anteriores habían vuelto
+- ✅ **iOS: ENVIADO A REVISIÓN el 27/11/2026, binario 229001, con captura.**
+  Cuarto envío de la versión 1.0. Apple dice hasta 48 h. El binario tiene fecha
+  de carga **30/10**, o sea posterior al arreglo del arranque desde el binario
+  (14/10) y al vendorizado de `supabase-js` (27/10) — ésa es la razón por la que
+  es el correcto y el 162001 no lo era.
+
+  Se destrabaron para poder enviar: acuerdo de licencia del programa, categorías
+  (Economía y empresa / Productividad, explícitamente **no** Medicina ni Salud),
+  clasificación por edades, exclusión de **China continental** y las seis
+  capturas de 1206 × 2622.
+
+  **Dato de la ficha del binario, sin alarma: `Idiomas: inglés`.** El binario
+  declara un solo idioma aunque la app es bilingüe — el idioma lo elige la
+  persona adentro. No afecta la revisión; significa que la ficha del App Store
+  sale sólo en inglés, igual que Play antes de la `es-419`. Pendiente de
+  marketing.
+
+  **Historia previa:** el tercer envío del binario **162001** se mandó el 26/10 y
+  **Fran lo retiró el mismo día** (era anterior al arreglo del 14/10: si lo
+  aprobaban salía a la tienda un iOS que no abre sin señal). Los dos envíos
+  anteriores habían vuelto
   rechazados: 23/09 por metadatos (guía 2.3.3, las capturas de 13" sólo mostraban
   el login) y 8/10 por el modelo de negocio (2.1(b)). El procedimiento de
   capturas está en `Operativa/Capturas para el App Store.md` del vault.
