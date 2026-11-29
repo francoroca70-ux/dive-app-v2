@@ -456,6 +456,43 @@ regla 1.
 **La mitad del error fue mía**, y es la parte que la regla corrige: *«Fran lo
 hizo» no es una medición hasta que alguien lo ve.*
 
+**10 · Si no se puede medir, no se avisa.** Nació como una de las tres
+decisiones del A5 (14/10) y vivió nueve meses escondida adentro de la
+descripción de esa tarea, con el nombre de otra cosa. Fran preguntó qué
+significaba el 29/11 y tenía razón en no entenderlo: **una regla que vive
+dentro de la etiqueta de un trabajo es media regla.** Sale acá.
+
+**Qué dice:** cuando la pantalla va a afirmar algo que depende de una lectura,
+y esa lectura falló, **no se afirma**. `supabase-js` no lanza: devuelve `data`
+y `count` en null con el error al lado, así que *«la consulta no salió»* y
+*«no hay nada»* son **el mismo valor** — y elegir el segundo es inventar.
+
+**Y tiene dos mitades, según qué sea lo que se dibuja:**
+
+- **Una lista se ETIQUETA.** Hay filas que mostrar (ninguna), así que
+  `textoDeListaVacia()` cambia *«todavía no hay nada»* por *«no se pudo
+  cargar · sin conexión»*. Barrido completo el 26/10.
+- **Una conclusión derivada se CALLA.** No hay dónde colgar una etiqueta: la
+  pantalla no muestra filas, muestra un juicio. El aviso de listas de
+  preparación que faltan no se dibuja si no pudo contarlas; la tarjeta de
+  primeros pasos no se dibuja si no pudo contar barcos, precios y tripulación.
+
+**El caso que la pagó dos veces.** El 29/11, probando el 229001 en modo avión,
+la app le dijo a Fran que no tenía barcos, ni precios, ni tripulación — con la
+flota cargada desde hacía meses. Tres conteos que nunca miraron el error. El
+barrido del 26/10 no lo había agarrado porque **no es una lista**, y la forma
+del arreglo es distinta aunque la enfermedad sea la misma.
+
+**La asimetría es lo que la hace valer:** callarse cuesta un recordatorio
+perdido; afirmar mal le dice a alguien que su trabajo no está hecho, y encima
+le ofrece botones para rehacerlo. **Basta que UNA de varias lecturas falle**:
+con dos buenas y una caída seguiríamos afirmando de algo que no se midió.
+
+Y la vuelta: **lo que sí se puede medir, se mide y se dice.** Esto no es una
+excusa para callar por las dudas — es la diferencia entre no saber y suponer.
+Detalle en
+`Errores y aprendizajes/La pantalla que le dijo al dueño que no tenía barcos.md`.
+
 **Y para esta etapa jsdom no alcanzó:** se midió contra la base real que la FK
 `checklist_template_items → checklist_templates` existe (sin ella el `select`
 incrustado daría PGRST200), que las 5 columnas del select están, y que RLS

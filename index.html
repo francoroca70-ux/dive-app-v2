@@ -9746,7 +9746,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-11-29a';
+const BUILD_WEB = '2026-11-29b';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -16901,7 +16901,11 @@ let COPIA_LOCAL = 'encendido';   // 'apagado' | 'encendido'
 // hay comprometido vale más que no ver nada, siempre que diga de cuándo es.
 // Por eso la etiqueta de `lineaDeCopiaLocal()` no es decoración acá: es la
 // condición que hace aceptable mostrarlo.
-let CALENDARIO_CON_COPIA = 'apagado';   // 'apagado' | 'encendido'
+// PRENDIDO por Fran el 29/11, el mismo día, para probarlo de una pasada junto
+// con el resto. Volver atrás es esta sola línea: `'apagado'` y listo — el
+// camino viejo quedó entero y `calendario-con-copia.test.js` lo corre en las
+// dos posiciones, así que apagarlo sigue estando probado.
+let CALENDARIO_CON_COPIA = 'encendido';   // 'apagado' | 'encendido'
 
 function calendarioConCopia() { return CALENDARIO_CON_COPIA === 'encendido'; }
 
