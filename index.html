@@ -4627,8 +4627,52 @@ let SIN_RED_CORTA = 'encendido';   // 'apagado' | 'encendido'
 
 function sinRedCorta() { return SIN_RED_CORTA === 'encendido'; }
 
+// ─── Y la lectura cortada tenía que ser CANCELADA, no fallida ───
+//
+// MEDIDO el 29/11 en el build en vivo (2026-11-29d), con el corte prendido y
+// `navigator.onLine` en false:
+//
+//     una lectura:                    7023 ms
+//     la misma con .retry(false):        1 ms
+//     una escritura:                     1 ms
+//
+// Siete segundos, que es exactamente lo que Fran veía al tocar el calendario o
+// cambiar de sección. El corte hacía fallar el pedido al instante, pero
+// `postgrest-js` (dentro de `supabase-js`) **reintenta cada GET que falla tres
+// veces, esperando 1 s, 2 s y 4 s** —`d=e=>Math.min(1e3*2**e,3e4)` en la
+// librería vendorizada—, y esa espera no es de la red: es un `setTimeout` suyo.
+// Cortar la red no la acorta. Las escrituras no se reintentan nunca (sólo
+// GET/HEAD/OPTIONS), por eso ésas ya volvían en 1 ms.
+//
+// El test anterior no lo podía ver: usaba un Supabase de mentira que no
+// reintenta. El nuevo corre la librería VERDADERA.
+//
+// La salida está en la misma librería: un `AbortError` se relanza SIN
+// reintentar. Y no es un disfraz: nosotros cancelamos el pedido, porque sabemos
+// que no puede salir.
+//
+// POR QUÉ SÓLO LAS LECTURAS DE /rest/v1/ y no todo:
+//   · Una escritura tiene que seguir siendo un `TypeError` sin `code`: de esa
+//     forma depende que se ENCOLE (ver `pareceFalloDeRed()`). Igual no se
+//     reintenta, así que no gana nada cambiándola.
+//   · La autenticación se queda con el `TypeError` porque `supabase-js` lo trata
+//     como reintentable y NO borra la sesión guardada. Cómo trataría un
+//     `AbortError` no está medido, y en autenticación no se prueba de a ver.
+//
+// El error que llega a la app es `code: ""` —medido—, así que
+// `pareceFalloDeRed()` y `motivoDeFalloAlLeer()` lo clasifican como sin
+// conexión, igual que antes. Lo que cambia es sólo cuánto tarda en llegar.
+function esLecturaDeLaBase(input, init) {
+  const metodo = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+  const url = String(input && input.url ? input.url : input);
+  return (metodo === 'GET' || metodo === 'HEAD') && url.indexOf('/rest/v1/') !== -1;
+}
+
 function fetchQueNoSaleSinRed(input, init) {
   if (sinRedCorta() && navigator.onLine === false) {
+    if (esLecturaDeLaBase(input, init)) {
+      return Promise.reject(new DOMException('Sin red: la lectura no sale', 'AbortError'));
+    }
     return Promise.reject(new TypeError('Failed to fetch'));
   }
   return fetch(input, init);
@@ -9838,7 +9882,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-11-29d';
+const BUILD_WEB = '2026-11-29e';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.

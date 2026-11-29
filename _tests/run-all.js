@@ -97,6 +97,7 @@ const MINIMOS = {
   'sesion-sin-verificar.test.js':  37,
   'signer.test.js':                 31,
   'sin-red-no-sale.test.js':        15,
+  'sin-red-no-espera.test.js':      22,
   'sin-vitrina-en-nativo.test.js':  60,
   'trip-archive.test.js':           43,
   'una-lista-vacia-no-miente.test.js': 55,

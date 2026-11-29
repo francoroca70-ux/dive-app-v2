@@ -38,7 +38,7 @@ window.Chart=function(){};
 const scripts=[...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 const main=scripts.find(s=>s.includes('[Seven Seas] build'));
 const hook=main+"\n;window.__t={corta:(v)=>{SIN_RED_CORTA=v;},verCorta:()=>SIN_RED_CORTA,"+
-  "prendido:()=>sinRedCorta(),pedir:(u)=>fetchQueNoSaleSinRed(u),"+
+  "prendido:()=>sinRedCorta(),pedir:(u,i)=>fetchQueNoSaleSinRed(u,i),"+
   "pareceRed:(e)=>pareceFalloDeRed(e)};";
 let boot=null; try{window.eval(hook);}catch(e){boot=e;}
 
@@ -77,14 +77,18 @@ chk('createClient recibe el fetch propio',
   await window.__t.pedir('https://x.supabase.co/rest/v1/boats');
   chk('encendido CON red: el pedido sale igual',salidas===1,salidas+' salidas');
 
+  // Desde el 29/11 una LECTURA y una ESCRITURA se rechazan distinto (ver
+  // `sin-red-no-espera.test.js`): la lectura se cancela para que la librería no
+  // la reintente 7 s. Lo que cuida este archivo es la escritura, porque de su
+  // forma depende la cola, así que la forma se mira con un PATCH.
   fingirOnLine=false; salidas=0;
   let err=null;
-  try { await window.__t.pedir('https://x.supabase.co/rest/v1/boats'); }
+  try { await window.__t.pedir('https://x.supabase.co/rest/v1/boats',{method:'PATCH'}); }
   catch(e){ err=e; }
   chk('encendido SIN red: el pedido NO sale',salidas===0,salidas+' salidas');
   chk('encendido SIN red: rechaza',!!err);
 
-  // ─── 5 · La forma del rechazo, que es de lo que depende la cola ──────────
+  // ─── 5 · La forma del rechazo de una ESCRITURA, que es de la que depende la cola
   //
   // Si no pareciera un fallo de red, una escritura sin señal se DESCARTARÍA en
   // vez de encolarse. El arreglo del delay se habría convertido en pérdida de
