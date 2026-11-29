@@ -209,14 +209,53 @@ Object.entries(EXCEPCIONES).forEach(([clave, motivo]) => {
 // arreglo con el error colgado como propiedad porque `renderWeekView()` hace
 // `.filter(...)` y el filtro devuelve un arreglo nuevo: la marca se habría
 // perdido en silencio, que es la misma clase de bug.
-chk('fetchTripsForRange() devuelve { salidas, error }',
-  /return \{ salidas: data \|\| \[\], error: error \|\| null \};/.test(html));
-chk('fetchTripsForRange() también devuelve el contrato en la salida temprana',
-  /return \{ salidas: \[\], error: null \};/.test(html));
+// AFIRMA LA REGLA, NO LA FORMA. La primera versión de este guardián pinneaba
+// el texto exacto del return y un destructuring de exactamente dos campos. El
+// 29/11 el contrato ganó `deCopia` y `guardado` —la copia local del
+// calendario— y los tres chequeos se pusieron en rojo con el código sano. Es la
+// CUARTA vez en el proyecto que un guardián mío cuesta una media hora por
+// describir la implementación en vez de la regla.
+//
+// La regla es: todo retorno lleva las salidas Y el error, y quien llama se
+// queda con el error. Qué más viaje en el objeto no es asunto de este test.
+const retornos = html.match(/return \{ salidas:[^;]*?\};/g) || [];
+chk('fetchTripsForRange() devuelve salidas y error en TODOS sus retornos',
+  retornos.length >= 2 && retornos.every(r => /salidas:/.test(r) && /error:/.test(r)),
+  retornos.length + ' retorno(s)');
+
 const llamados = (html.match(/await fetchTripsForRange\(/g) || []).length;
-const desestructuran = (html.match(/const \{ salidas: \w+, error: \w+ \} = await fetchTripsForRange\(/g) || []).length;
-chk('los tres llamados desestructuran el contrato',
-  llamados > 0 && llamados === desestructuran, llamados + ' llamados, ' + desestructuran + ' desestructuran');
+const destr = html.match(/const \{([^}]*)\} = await fetchTripsForRange\(/g) || [];
+const conError = destr.filter(d => /\berror\s*:/.test(d)).length;
+chk('todos los llamados se quedan con el error',
+  llamados > 0 && llamados === destr.length && destr.length === conError,
+  llamados + ' llamados, ' + destr.length + ' desestructuran, ' + conError + ' con error');
+
+// ─── 7b · Sin señal el calendario se DIBUJA igual ──────────────────────────
+//
+// Reportado por Fran el 29/11 probando el 229001 en modo avión: la grilla
+// desaparecía entera y quedaba una línea de texto. Era honesto —el error se
+// miraba— pero se lee como una app rota, y encima tapaba la única parte que no
+// necesita red: los días, que son aritmética.
+//
+// La regla: el aviso ACOMPAÑA a la grilla, no la reemplaza.
+chk('hay un solo lugar que arma el aviso del calendario',
+  /function avisoDeCalendario\(/.test(html) &&
+  (html.match(/function avisoDeCalendario\(/g) || []).length === 1);
+
+const cuerpoSemana = (html.match(/async function renderWeekView\(\)[\s\S]*?\n\}/) || [''])[0];
+const cuerpoMes = (html.match(/async function renderMonthView\(\)[\s\S]*?\n\}/) || [''])[0];
+
+chk('la vista de semana no se va antes de dibujar la grilla',
+  cuerpoSemana.length > 0 && !/if \(errSalidas\) \{[\s\S]{0,200}?return;/.test(cuerpoSemana));
+chk('la vista de mes no se va antes de dibujar la grilla',
+  cuerpoMes.length > 0 && !/if \(errSalidas\) \{[\s\S]{0,200}?return;/.test(cuerpoMes));
+chk('las dos vistas anteponen el aviso a la grilla',
+  /aviso \+ `<div class="week-grid-wrapper-v3">/.test(html) &&
+  /aviso \+ `<div class="month-grid">`/.test(html));
+
+// Una copia SIN fecha es peor que no mostrarla: se lee como el dato de hoy.
+chk('el aviso de copia pasa por lineaDeCopiaLocal, que lleva la fecha',
+  /if \(deCopia\) return[^\n]*lineaDeCopiaLocal\(guardado\)/.test(html));
 
 // ─── 8 · La pantalla de arranque fallido no empuja a cerrar sesión ──────────
 //

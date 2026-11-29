@@ -97,7 +97,7 @@ const MINIMOS = {
   'signer.test.js':                 31,
   'sin-vitrina-en-nativo.test.js':  60,
   'trip-archive.test.js':           43,
-  'una-lista-vacia-no-miente.test.js': 51,
+  'una-lista-vacia-no-miente.test.js': 55,
   'copia-local-de-lo-que-se-mira.test.js': 40,
 };
 

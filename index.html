@@ -1465,6 +1465,15 @@ body { background: var(--navy); color: var(--text); }
   font-size: 0.875rem; background: var(--white);
   border-radius: 12px; border: 1px solid var(--border);
 }
+/* El aviso de arriba del calendario: «sin conexión» o «copia del 29/11 08:12».
+   Discreto a propósito — acompaña a la grilla, no la reemplaza, que es
+   justamente lo que hacía que la pantalla pareciera rota. */
+.cal-aviso {
+  font-size: 0.78rem; color: var(--muted);
+  padding: 6px 10px; margin-bottom: 8px;
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: 8px;
+}
 .trip-card {
   background: var(--white); border-radius: 12px;
   border: 1px solid var(--border); border-left: 4px solid var(--blue);
@@ -8874,11 +8883,34 @@ async function tarjetasEnParalelo(tareas) {
 // tarjeta como las otras y le permite ir en la misma ola. Antes era una espera
 // aparte y previa a las cuatro — una ola entera para decidir si se muestra algo.
 async function buildGettingStartedHtml() {
-  const [{ count: boatsCount }, { data: pricedTypes }, { count: staffCount }] = await Promise.all([
+  const [rBoats, rTipos, rStaff] = await Promise.all([
     sb.from('boats').select('id', { count: 'exact', head: true }).eq('org_id', currentOrgId).eq('active', true),
     sb.from('trip_types').select('id').eq('org_id', currentOrgId).eq('is_active', true).gt('default_price', 0).limit(1),
     sb.from('staff').select('id', { count: 'exact', head: true }).eq('org_id', currentOrgId)
   ]);
+
+  // SI NO SE PUEDE MEDIR, NO SE AVISA — la misma regla del aviso de listas de
+  // preparación que falta (A5), por la misma razón y con un costo peor.
+  //
+  // `supabase-js` no lanza: devuelve data/count en null con el error al lado.
+  // Antes esto destructuraba SÓLO count y data, así que sin señal las tres
+  // lecturas fallaban, los tres conteos quedaban en 0 y la app le afirmaba al
+  // dueño que no tenía barcos, ni precios, ni tripulación — con la flota
+  // cargada. Lo encontró Fran el 29/11 probando el 229001 en modo avión.
+  //
+  // Por qué es peor que una lista vacía, que es la razón de ser tajante acá:
+  // una lista vacía es ambigua y `textoDeListaVacia()` la puede etiquetar. Esto
+  // no es una lista, es una CONCLUSIÓN derivada de tres conteos — afirma que el
+  // trabajo está sin hacer y ofrece botones para rehacerlo. No hay dónde colgar
+  // una etiqueta: la única salida honesta es no decir nada.
+  //
+  // Basta que UNA falle. Con dos buenas y una caída seguiríamos afirmando de un
+  // paso que no se midió que está pendiente.
+  if (rBoats.error || rTipos.error || rStaff.error) return '';
+
+  const { count: boatsCount } = rBoats;
+  const { data: pricedTypes } = rTipos;
+  const { count: staffCount } = rStaff;
 
   const hasBoat = (boatsCount || 0) > 0;
   const hasPricedTrip = (pricedTypes || []).length > 0;
@@ -9714,7 +9746,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-10-30a';
+const BUILD_WEB = '2026-11-29a';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -11596,38 +11628,115 @@ function tripDateRangeLabel(trip) {
 // sobre el resultado y el filtro devuelve un arreglo nuevo, así que la marca
 // se habría perdido en silencio — exactamente la clase de bug que esto viene
 // a sacar. Un contrato explícito no se puede perder por el camino.
+// La copia se guarda por RANGO, y el rango lo arma quien pide: el día pide un
+// día, la semana siete, el mes el mes entero. Así cada vista encuentra su propia
+// copia sin que haya que recomponer una a partir de otra — una semana a caballo
+// de dos meses sería justo el caso que rompe «derivar de la copia del mes».
+//
+// El id del centro y el local ya viajan en la clave general de caché, pero el
+// LOCAL no: dos locales del mismo centro tienen calendarios distintos y sin esto
+// uno vería las salidas del otro al quedarse sin señal.
+function nombreEnCacheDeRangoDeSalidas(startStr, endStr) {
+  return `salidas_rango_${currentLocationId || 'todos'}_${startStr}_${endStr}`;
+}
+
+// Cuántas copias de calendario se conservan. Sin esto cada mes que alguien mira
+// deja una clave para siempre y `localStorage` termina lleno — y la cuota llena
+// no rompe sólo al calendario, rompe TODA la caché local, incluida la de las
+// checklists, que es la que de verdad importa en el barco.
+const COPIAS_DE_CALENDARIO_MAX = 8;
+
+function podarCopiasDeCalendario() {
+  try {
+    const prefijo = cacheLocalClave('salidas_rango_');
+    const claves = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefijo)) {
+        let guardado = 0;
+        try { guardado = (JSON.parse(localStorage.getItem(k)) || {}).guardado || 0; } catch (e) { guardado = 0; }
+        claves.push({ k, guardado });
+      }
+    }
+    if (claves.length <= COPIAS_DE_CALENDARIO_MAX) return;
+    // Las más viejas primero; se tiran hasta quedar en el tope. Una copia
+    // ilegible queda con guardado 0, así que se va antes que cualquier buena.
+    claves.sort((a, b) => a.guardado - b.guardado);
+    claves.slice(0, claves.length - COPIAS_DE_CALENDARIO_MAX)
+      .forEach(c => { try { localStorage.removeItem(c.k); } catch (e) {} });
+  } catch (e) {
+    console.warn('[CACHE] no se pudieron podar las copias de calendario', e);
+  }
+}
+
 async function fetchTripsForRange(start, end) {
-  if (!currentOrgId) return { salidas: [], error: null };
+  if (!currentOrgId) return { salidas: [], error: null, deCopia: false, guardado: null };
   const startStr = fechaLocal(start), endStr = fechaLocal(end);
-  let query = tripsVigentes(
-      '*, boats(name, capacity), participants(id), trip_crew(staff(full_name)), trip_groups(trip_type_id, price_per_person, crew_hire_total, participants(id, rental_surcharge))')
-    .eq('org_id', currentOrgId)
-    .lte('trip_date', endStr)
-    .or(`end_date.gte.${startStr},and(end_date.is.null,trip_date.gte.${startStr})`)
-    .order('trip_time');
-  if (currentLocationId) query = query.eq('location_id', currentLocationId);
-  const { data, error } = await query;
+
+  // El cacheo vive ACÁ y no en las tres vistas, que es donde la tentación lo
+  // pondría: día, semana y mes harían cada una su versión de la misma regla y
+  // el defecto aparecería en la que se olvidó. Una regla, una función.
+  const { filas, error, deCopia, guardado } = await leerConCopiaLocal({
+    nombre: calendarioConCopia() ? nombreEnCacheDeRangoDeSalidas(startStr, endStr) : null,
+    leer: () => {
+      let query = tripsVigentes(
+          '*, boats(name, capacity), participants(id), trip_crew(staff(full_name)), trip_groups(trip_type_id, price_per_person, crew_hire_total, participants(id, rental_surcharge))')
+        .eq('org_id', currentOrgId)
+        .lte('trip_date', endStr)
+        .or(`end_date.gte.${startStr},and(end_date.is.null,trip_date.gte.${startStr})`)
+        .order('trip_time');
+      if (currentLocationId) query = query.eq('location_id', currentLocationId);
+      return query;
+    }
+  });
+
+  if (!deCopia && !error) podarCopiasDeCalendario();
+
   // Resolve category/is_multi_day per trip type so tripCard() can apply the
   // same flat-charter-vs-per-guest pricing rule as the trip modal (see
   // currentTripIsFlatCharterPricing) -- attached per-trip so tripCard doesn't
   // need its own query.
-  if (data && data.length) {
-    const { data: types } = await sb.from('trip_types').select('id, category, is_multi_day').eq('org_id', currentOrgId);
-    const typeById = {};
-    (types || []).forEach(tt => { typeById[tt.id] = tt; });
-    data.forEach(tr => { tr._typeById = typeById; });
+  //
+  // Se cuelga DESPUÉS de la caché y nunca antes, y no es un detalle de orden:
+  // `_typeById` es el MISMO objeto compartido por referencia entre todas las
+  // filas, pero `JSON.stringify` no guarda referencias — lo escribiría entero
+  // una vez por salida. Un mes de treinta salidas guardaría treinta copias del
+  // catálogo de tipos. Medido al construir esto, no después.
+  if (filas && filas.length) {
+    const tipos = await tiposDeSalidaParaCalendario();
+    if (tipos) filas.forEach(tr => { tr._typeById = tipos; });
   }
-  return { salidas: data || [], error: error || null };
+  return { salidas: filas || [], error: error || null, deCopia, guardado };
+}
+
+// El catálogo de tipos también se cae sin señal, y sin él una salida de charter
+// se dibujaría con el precio por persona. Se guarda aparte porque es UNO para
+// todo el centro: una sola copia sirve a los doce meses que alguien mire.
+async function tiposDeSalidaParaCalendario() {
+  const { filas } = await leerConCopiaLocal({
+    nombre: calendarioConCopia() ? 'tipos_de_salida' : null,
+    leer: () => sb.from('trip_types').select('id, category, is_multi_day').eq('org_id', currentOrgId)
+  });
+  if (!filas || !filas.length) return null;
+  const typeById = {};
+  filas.forEach(tt => { typeById[tt.id] = tt; });
+  return typeById;
 }
 
 async function renderDayView() {
   const body = document.getElementById('cal-body');
-  const { salidas: dayTrips, error: errSalidas } = await fetchTripsForRange(calDate, calDate);
+  const { salidas: dayTrips, error: errSalidas, deCopia, guardado } = await fetchTripsForRange(calDate, calDate);
+  const aviso = avisoDeCalendario(errSalidas, deCopia, guardado);
 
-  // Si la consulta no salió, el día NO está vacío: no sabemos qué hay. Y los
-  // botones de abajo no se ofrecen, porque «agregar una salida» sobre un día
-  // que no pudimos leer invita a duplicar la que ya existía.
-  if (errSalidas) {
+  // Si la consulta no salió Y no hay copia, el día NO está vacío: no sabemos
+  // qué hay. Y los botones de abajo no se ofrecen, porque «agregar una salida»
+  // sobre un día que no pudimos leer invita a duplicar la que ya existía.
+  //
+  // Con copia sí hay algo que mostrar, pero el botón SIGUE sin ofrecerse: la
+  // copia puede ser de antes de que alguien cargara otra salida, así que el
+  // riesgo de duplicar es el mismo. Mirar sí, escribir no — la misma línea que
+  // separa la planilla de tripulación del selector de firmantes.
+  if (errSalidas && (!dayTrips || dayTrips.length === 0)) {
     body.innerHTML = `<div class="day-empty">${escapeHtml(textoDeListaVacia(errSalidas, 'cal_no_trips_day'))}</div>`;
     return;
   }
@@ -11641,7 +11750,7 @@ async function renderDayView() {
   const paidByTrip = {};
   (payments || []).forEach(p => { paidByTrip[p.trip_id] = (paidByTrip[p.trip_id] || 0) + parseFloat(p.amount); });
 
-  body.innerHTML = dayTrips.map(tr => tripCard(tr, paidByTrip[tr.id] || 0)).join('');
+  body.innerHTML = aviso + dayTrips.map(tr => tripCard(tr, paidByTrip[tr.id] || 0)).join('');
 }
 
 function tripCard(trip, paid) {
@@ -11706,11 +11815,11 @@ function durationH(start, end) {
 async function renderWeekView() {
   const body = document.getElementById('cal-body');
   const start = getWeekStart(calDate);
-  const { salidas: weekTrips, error: errSalidas } = await fetchTripsForRange(start, addDays(start, 6));
-  if (errSalidas) {
-    body.innerHTML = `<div class="day-empty">${escapeHtml(textoDeListaVacia(errSalidas, 'cal_no_trips_day'))}</div>`;
-    return;
-  }
+  const { salidas: weekTrips, error: errSalidas, deCopia, guardado } = await fetchTripsForRange(start, addDays(start, 6));
+  // La grilla NO se reemplaza por el aviso. Los siete días son aritmética y no
+  // necesitan red: borrarlos deja la pantalla pareciendo rota, que fue
+  // exactamente lo que reportó Fran. El aviso va arriba y el calendario queda.
+  const aviso = avisoDeCalendario(errSalidas, deCopia, guardado);
   const today = new Date();
   const days = Array.from({length:7}, (_,i) => addDays(start, i));
   const dayNames = [t('day_sun'),t('day_mon'),t('day_tue'),t('day_wed'),t('day_thu'),t('day_fri'),t('day_sat')];
@@ -11735,7 +11844,21 @@ async function renderWeekView() {
     </div>`;
   }).join('');
 
-  body.innerHTML = `<div class="week-grid-wrapper-v3">${dayCols}</div>`;
+  body.innerHTML = aviso + `<div class="week-grid-wrapper-v3">${dayCols}</div>`;
+}
+
+// El aviso de arriba del calendario, en UN solo lugar para las tres vistas.
+//
+// Tres estados y se dicen distinto, porque significan cosas distintas:
+//  · copia  → hay salidas en pantalla, pero son de antes. Lleva la FECHA, que
+//             es lo único que separa «útil» de «mentira con cara de dato».
+//  · fallo  → no se pudo leer y no hay copia. Se dice, y la grilla queda vacía
+//             pero dibujada: un día sin chips no afirma que no haya nada.
+//  · bien   → nada. Un aviso permanente deja de leerse.
+function avisoDeCalendario(error, deCopia, guardado) {
+  if (deCopia) return `<div class="cal-aviso">${escapeHtml(lineaDeCopiaLocal(guardado))}</div>`;
+  if (error) return `<div class="cal-aviso">${escapeHtml(motivoDeFalloAlLeer(error))}</div>`;
+  return '';
 }
 
 async function renderMonthView() {
@@ -11744,15 +11867,15 @@ async function renderMonthView() {
   const month = calDate.getMonth();
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month+1, 0);
-  const { salidas: monthTrips, error: errSalidas } = await fetchTripsForRange(firstDay, lastDay);
-  if (errSalidas) {
-    body.innerHTML = `<div class="day-empty">${escapeHtml(textoDeListaVacia(errSalidas, 'cal_no_trips_day'))}</div>`;
-    return;
-  }
+  const { salidas: monthTrips, error: errSalidas, deCopia, guardado } = await fetchTripsForRange(firstDay, lastDay);
+  // Igual que la semana: la cuadrícula del mes es aritmética pura y se dibuja
+  // igual. Es además la vista que Fran nombró como la que más importa sin
+  // señal — quien toma reservas necesita ver qué hay comprometido.
+  const aviso = avisoDeCalendario(errSalidas, deCopia, guardado);
   const today = new Date();
 
   const dayNames = [t('day_sun'),t('day_mon'),t('day_tue'),t('day_wed'),t('day_thu'),t('day_fri'),t('day_sat')];
-  let html = `<div class="month-grid">`;
+  let html = aviso + `<div class="month-grid">`;
   html += dayNames.map(d => `<div class="month-day-header">${d}</div>`).join('');
 
   const startPad = firstDay.getDay();
@@ -16760,6 +16883,27 @@ function leerIdentidadLocal(userId) {
 // que un barco necesita. Por eso esto es un 6 y no el 8 que había dicho antes
 // de medir.
 let COPIA_LOCAL = 'encendido';   // 'apagado' | 'encendido'
+
+// El calendario guarda copia de los rangos que se miran — pedido por Fran el
+// 29/11, probando el 229001 en modo avión: sin señal la grilla desaparecía
+// entera y quedaba una línea de texto, que «luce roto» aunque sea honesto.
+//
+// Va en un interruptor PROPIO y no colgado de `COPIA_LOCAL`, que ya está
+// encendido en producción, porque son dos apuestas distintas. `COPIA_LOCAL`
+// cachea el día de hoy y la planilla de tripulación: dos claves, acotadas,
+// que se pisan solas. Esto cachea un rango por cada mes que alguien mire, así
+// que suma claves con el uso y es lo primero que se apaga si `localStorage`
+// empieza a molestar. Arranca APAGADO y lo prende Fran (regla 8).
+//
+// Y la apuesta de fondo también es otra. Para HOY decidimos que estabilidad le
+// gana a frescura y que una copia de ayer no se puede mostrar como la de hoy.
+// Para un mes por delante la respuesta se da vuelta: saber aproximadamente qué
+// hay comprometido vale más que no ver nada, siempre que diga de cuándo es.
+// Por eso la etiqueta de `lineaDeCopiaLocal()` no es decoración acá: es la
+// condición que hace aceptable mostrarlo.
+let CALENDARIO_CON_COPIA = 'apagado';   // 'apagado' | 'encendido'
+
+function calendarioConCopia() { return CALENDARIO_CON_COPIA === 'encendido'; }
 
 // Quién soy, SIN salir a la red.
 //
