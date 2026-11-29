@@ -4560,8 +4560,61 @@ const rememberMeStorage = {
     sessionStorage.removeItem(key);
   }
 };
+// ─── Sin red, no se sale a la red ───
+//
+// MEDIDO EN UN NAVEGADOR REAL el 29/11, con el wifi de la máquina apagado:
+//
+//     lectura supabase: 50758 ms
+//
+// **Cincuenta segundos**, y `supabase-js` logueó TRES `ERR_INTERNET_DISCONNECTED`
+// por una sola lectura: la librería reintenta sola y no falla rápido. Fran lo
+// venía viendo en el iPhone como «tarda 7 segundos en cambiar de pantalla» —
+// el número real es peor, y en un barco es un toque que no contesta durante
+// casi un minuto.
+//
+// Nada de eso lo pone nuestro código: no hay un solo timeout ni un
+// `AbortController` en todo el archivo. Lo pone el sistema operativo cuando
+// intenta resolver un nombre que no puede resolver.
+//
+// La salida no es ponerle plazo a cada consulta —serían N lugares y el defecto
+// aparecería donde falte— sino NO SALIR cuando se puede probar que no hay red.
+// Un solo lugar: el `fetch` que usa el cliente de Supabase, o sea debajo de
+// todas las lecturas y todas las escrituras de la app.
+//
+// POR QUÉ `navigator.onLine === false` Y NO `!navigator.onLine`: es el mismo
+// principio que ya rige en `hayRedDeVerdad()` y en el redirect de la landing.
+// `false` es confiable —el sistema sabe que no hay interfaz—; `true` en un
+// barco es mentira de rutina. Así que sólo cortamos ante el negativo explícito.
+// Medido el 29/11 en Windows con el adaptador apagado: devuelve `false`.
+//
+// POR QUÉ UN `TypeError` Y NO UN ERROR PROPIO: es exactamente lo que lanza el
+// navegador cuando un fetch no sale, y toda la app ya clasifica por esa forma
+// —`pareceFalloDeRed()` mira la AUSENCIA de `code`—. Inventar una forma nueva
+// convertiría el arreglo en un bug distinto: una escritura sin señal dejaría de
+// parecer un fallo de red, no se encolaría y se perdería.
+//
+// Y por lo mismo la sesión sigue a salvo: `supabase-js` trata un `TypeError` de
+// fetch como reintentable (`isAuthRetryableFetchError`), así que un refresco
+// que no sale NO borra la sesión guardada. Ver el bloque de la sesión que no se
+// devuelve.
+//
+// El interruptor vive acá arriba y no con los demás porque tiene que estar
+// declarado antes de que se construya el cliente. Los otros están juntos más
+// abajo, buscando `COPIA_LOCAL`.
+let SIN_RED_CORTA = 'apagado';   // 'apagado' | 'encendido'
+
+function sinRedCorta() { return SIN_RED_CORTA === 'encendido'; }
+
+function fetchQueNoSaleSinRed(input, init) {
+  if (sinRedCorta() && navigator.onLine === false) {
+    return Promise.reject(new TypeError('Failed to fetch'));
+  }
+  return fetch(input, init);
+}
+
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storage: rememberMeStorage, persistSession: true, autoRefreshToken: true }
+  auth: { storage: rememberMeStorage, persistSession: true, autoRefreshToken: true },
+  global: { fetch: fetchQueNoSaleSinRed }
 });
 
 // ─── lanzar(): manda la consulta AHORA, para esperarla después ───
@@ -9156,13 +9209,30 @@ async function buildPhase2ChecklistHtml() {
   const pComp = buceaONoSabemos
     ? lanzar(sb.from('compressors').select('id', { count: 'exact', head: true }).eq('org_id', currentOrgId))
     : null;
-  const { data: orgGearItems } = await pGearItems;
+  const rGear = await pGearItems;
+  // SI NO SE PUEDE MEDIR, NO SE AVISA — regla 10.
+  //
+  // Mismo defecto que `buildGettingStartedHtml()`, en la tarjeta de al lado, y
+  // es mío: el 29/11 arreglé la que Fran nombró y NO me pregunté quién más hace
+  // esto. Esa pregunta está escrita en CLAUDE.md como lección aprendida tres
+  // veces. Sin señal los conteos daban 0 y la app afirmaba que el centro no
+  // tenía compresor ni stock.
+  //
+  // Se corta acá arriba y no más abajo porque `loadActiveCategories()` también
+  // puede fallar: con categorías vacías `buceaONoSabemos` queda en true y le
+  // pediría un compresor a un centro de surf.
+  const { data: orgGearItems } = rGear;
+  if (rGear.error) return '';
   const pStock = (orgGearItems && orgGearItems.length)
     ? lanzar(sb.from('gear_stock').select('id')
         .in('gear_item_id', orgGearItems.map(g => g.id)).gt('available_count', 0).limit(1))
     : null;
 
   const [comp, stock] = await Promise.all([pComp, pStock]);
+  // Las otras dos lecturas, por la misma regla. Basta que UNA falle: con dos
+  // buenas y una caída seguiríamos afirmando de un paso que no se midió que
+  // está pendiente.
+  if ((comp && comp.error) || (stock && stock.error)) return '';
   const hasCompressor = buceaONoSabemos ? ((comp && comp.count) || 0) > 0 : true;
   const hasGearStock = !!(stock && stock.data && stock.data.length);
 
@@ -9746,7 +9816,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-11-29b';
+const BUILD_WEB = '2026-11-29c';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
