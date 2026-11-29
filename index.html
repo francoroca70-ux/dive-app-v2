@@ -4601,7 +4601,29 @@ const rememberMeStorage = {
 // El interruptor vive acá arriba y no con los demás porque tiene que estar
 // declarado antes de que se construya el cliente. Los otros están juntos más
 // abajo, buscando `COPIA_LOCAL`.
-let SIN_RED_CORTA = 'apagado';   // 'apagado' | 'encendido'
+// PRENDIDO el 29/11, después de que la medición decisiva lo destrabara.
+//
+// Quedaba una duda que podía tirar abajo varios días: la primera corrida
+// terminó con `error: ninguno`, y si eso hubiera sido `supabase-js` comiéndose
+// el error, entonces `textoDeListaVacia()`, `motivoDeFalloAlLeer()` y
+// `leerConCopiaLocal()` —que DECIDEN mirando el error— estarían ciegas, y este
+// `TypeError` también se lo podría comer.
+//
+// Medido con el wifi apagado de punta a punta:
+//
+//     lectura supabase: 55968 ms · error: TypeError: Failed to fetch
+//
+// Devuelve el error tal cual. La primera corrida había dado `ninguno` porque la
+// red volvió a mitad de camino y un reintento salió bien. Todo lo construido
+// esta semana está sano, y esto se puede prender.
+//
+// Y de la misma corrida, el dato que más justifica cortar: el `fetch` CRUDO
+// —sin librería y sin reintentos— tardó **12.203 ms**. Doce segundos sólo para
+// que el navegador acepte que no hay red.
+//
+// Volver atrás es esta sola línea: `'apagado'`. El camino viejo quedó entero y
+// `sin-red-no-sale.test.js` lo corre en las dos posiciones.
+let SIN_RED_CORTA = 'encendido';   // 'apagado' | 'encendido'
 
 function sinRedCorta() { return SIN_RED_CORTA === 'encendido'; }
 
@@ -9816,7 +9838,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-11-29c';
+const BUILD_WEB = '2026-11-29d';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
