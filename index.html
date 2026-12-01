@@ -4668,13 +4668,81 @@ function esLecturaDeLaBase(input, init) {
   return (metodo === 'GET' || metodo === 'HEAD') && url.indexOf('/rest/v1/') !== -1;
 }
 
+// ─── Con señal pero sin datos: una lectura tiene plazo ───
+//
+// El corte de arriba sólo actúa cuando `navigator.onLine === false`, que es lo
+// que el teléfono dice en modo avión. Pero en un barco el caso de todos los días
+// es otro: una raya de señal, o un wifi que no sale a internet. Ahí el teléfono
+// dice `true`, el pedido sale y queda colgado. Medido el 29/11: **~56 s por
+// lectura**, unos 12 s que tarda el sistema en rendirse, cuatro veces (la
+// librería reintenta), más las esperas de 1 + 2 + 4 s entre intentos.
+//
+// Se le pone plazo. Medido el 01/12 en un arranque real de la cuenta de Fran,
+// 22 lecturas: **mediana 157 ms, la más lenta 1.042 ms** (la primera, con la
+// conexión en frío). 10 s es diez veces la peor lectura sana: con señal mala de
+// verdad una lectura buena puede tardar, y cortarla mostraría la copia cuando el
+// dato estaba por llegar. Un plazo corto convierte una red lenta en una red
+// caída, y ése es el error que hay que evitar.
+//
+// Y después de un plazo vencido, la red está muerta por 30 s: las lecturas no
+// salen y vuelven al instante. Sin eso, cada pantalla volvería a esperar 10 s
+// por cada ola de lecturas. Se reanuda antes si una lectura contesta o si el
+// sistema avisa que volvió la red (`online`).
+//
+// Por qué sólo las LECTURAS: una escritura que se cancela a mitad de camino
+// puede haber llegado al servidor igual, y reintentarla desde la cola la
+// duplicaría. Una lectura repetida no hace daño.
+//
+// El rechazo es un `AbortError`, como en el corte de arriba, por la misma razón:
+// es lo único que `supabase-js` relanza sin reintentar.
+//
+// Volver atrás es esta sola línea: `'apagado'`. `lectura-con-plazo.test.js`
+// corre la librería verdadera en las dos posiciones.
+let LECTURA_CON_PLAZO = 'apagado';   // 'apagado' | 'encendido'
+
+function lecturaConPlazo() { return LECTURA_CON_PLAZO === 'encendido'; }
+
+let PLAZO_DE_LECTURA_MS = 10000;
+let PAUSA_TRAS_RED_MUERTA_MS = 30000;
+let redMuertaHasta = 0;
+try { window.addEventListener('online', () => { redMuertaHasta = 0; }); } catch (e) {}
+
+function leerConPlazo(input, init) {
+  if (Date.now() < redMuertaHasta) {
+    return Promise.reject(new DOMException('Red sin datos: la lectura no sale', 'AbortError'));
+  }
+  // La librería puede traer su propia señal (`.abortSignal()`): si la cancela
+  // quien llamó, se respeta.
+  const control = new AbortController();
+  const suya = init && init.signal;
+  if (suya) {
+    if (suya.aborted) control.abort();
+    else suya.addEventListener('abort', () => control.abort(), { once: true });
+  }
+  let vencio = false;
+  const reloj = setTimeout(() => { vencio = true; control.abort(); }, PLAZO_DE_LECTURA_MS);
+  return fetch(input, Object.assign({}, init, { signal: control.signal })).then(
+    (respuesta) => { clearTimeout(reloj); redMuertaHasta = 0; return respuesta; },
+    (error) => {
+      clearTimeout(reloj);
+      if (vencio) {
+        redMuertaHasta = Date.now() + PAUSA_TRAS_RED_MUERTA_MS;
+        throw new DOMException('Red sin datos: la lectura no contestó a tiempo', 'AbortError');
+      }
+      throw error;
+    }
+  );
+}
+
 function fetchQueNoSaleSinRed(input, init) {
+  const esLectura = esLecturaDeLaBase(input, init);
   if (sinRedCorta() && navigator.onLine === false) {
-    if (esLecturaDeLaBase(input, init)) {
+    if (esLectura) {
       return Promise.reject(new DOMException('Sin red: la lectura no sale', 'AbortError'));
     }
     return Promise.reject(new TypeError('Failed to fetch'));
   }
+  if (esLectura && lecturaConPlazo()) return leerConPlazo(input, init);
   return fetch(input, init);
 }
 
@@ -9882,7 +9950,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-11-29e';
+const BUILD_WEB = '2026-12-01a';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.

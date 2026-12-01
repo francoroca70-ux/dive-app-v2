@@ -4,7 +4,7 @@
 verdad del proyecto. `HANDOVER.md` y `NEXT-SESSION.md` son históricos y están
 desactualizados — no mandan.*
 
-**Última actualización: 2026-11-27.**
+**Última actualización: 2026-12-01.**
 
 ---
 
@@ -16,7 +16,14 @@ SaaS de operaciones para centros de buceo y operaciones de charter. Bilingüe
 > [!important] Pero la app de Android SÍ está publicada, y tiene usuarios
 > **Google Play, en producción al 100% desde el 1 de septiembre de 2026**:
 > `com.sevenseasops.app`, 16 instalaciones, **13 dispositivos activos por mes**.
-> Verificado en la ficha pública el 15/10.
+> Verificado en la ficha pública el 15/10. **El 29/11 la ficha pública dice «50+»
+> descargas**, así que el 16 quedó viejo.
+>
+> **Y sigue siendo el binario del 1/09** («Updated on Sep 1, 2026», medido el
+> 01/12): ninguna release salió desde entonces. El AAB del build `2026-11-29e`
+> (run `46280950745`) espera en GitHub; el plan es subirlo a **prueba interna**,
+> que Juanma lo pruebe actualizando desde Play, y recién ahí promoverlo a
+> producción.
 >
 > **Esos 13 NO son clientes: son conocidos a los que Fran les pidió que bajaran
 > la app para probarla** (dicho por él el 15/10). El número no es tracción y no
@@ -61,7 +68,7 @@ Objetivo: USD 1.500/mes de ingreso semi-pasivo.
 | Base y auth | Supabase, proyecto `ggtbxjwstkuhnabwpgdz`, región `sa-east-1` |
 | DNS | **Squarespace** (`nsa1..nsa4.squarespacedns.com`) — no Cloudflare |
 | Pagos | Paddle, en **producción** |
-| Apps nativas | Capacitor, cargan la URL de Render |
+| Apps nativas | Capacitor, **arrancan del binario** desde el 14/10 (antes cargaban la URL de Render). Cada arreglo del `index.html` necesita binario nuevo |
 
 **El vault de Obsidian no es documentación opcional: es la memoria del
 proyecto.** Ahí están las decisiones con su porqué, los postmortems de cada
@@ -231,7 +238,7 @@ Tres cuidados concretos al tocar esta zona:
   algo, más el usuario de la sesión**. Ver `Quién firma una checklist.md` y
   `Decisiones/Quién tildó cada ítem.md`.
 
-**Pruebas**: `node _tests/run-all.js` — 783 comprobaciones corriendo el
+**Pruebas**: `node _tests/run-all.js` — 1.897 comprobaciones (29/11) corriendo el
 `index.html` real en jsdom. **Las corre Fran también**, que hasta el 09/10 no
 podía: los trece archivos hacían `require('/tmp/node_modules/jsdom')`, una ruta
 que sólo existe en el sandbox de Claude, así que en su Windows daban cero. La
@@ -790,6 +797,22 @@ haciéndose pasar por Fran devuelve filas — 9 plantillas y 156 ítems.
 > Y la lección de proceso: todas las pruebas de offline se habían hecho con la
 > app ya abierta, cortando la señal después. El caso real es el contrario — el
 > instructor sube al barco y **ahí** la abre.
+
+> [!warning] Sin red, una LECTURA se cancela; una ESCRITURA falla. No unificarlas
+> `fetchQueNoSaleSinRed()` es el único `fetch` del cliente de Supabase. Con
+> `SIN_RED_CORTA` prendido y `navigator.onLine === false`:
+> - una **lectura** (GET/HEAD a `/rest/v1/`) se rechaza como `AbortError`, porque
+>   `supabase-js` reintenta cada GET fallido esperando **1 + 2 + 4 s**, y un
+>   `AbortError` es lo único que relanza sin reintentar. Medido el 29/11: 7.023 ms
+>   → 1 ms. Ésos eran los «7-10 segundos» que Fran veía en modo avión;
+> - una **escritura** y la autenticación siguen como `TypeError` sin `code`: de esa
+>   forma depende que una escritura se **encole** y que la sesión no se borre.
+>
+> «Simplificarlas» a una sola forma rompe una de las dos cosas. Los dos lados los
+> cuida `_tests/sin-red-no-espera.test.js`, que corre la **librería verdadera**: el
+> test viejo usaba un Supabase de mentira que no reintenta y por eso estaba en
+> verde con el problema adentro. Probado en uso por Fran el 29/11. Detalle en
+> `Seven Seas Ops/Sin red, la app no sale a la red.md`.
 
 **Las checklists funcionan sin señal SÓLO porque las listas están cableadas en
 `index.html`**, que es lo que el service worker cachea: no toca los pedidos a
@@ -1545,10 +1568,14 @@ cinco fallos que un cliente habría encontrado por nosotros. Los cinco están en
   dos caminos que cargan una organización, y sumar el cambio agendado habrían
   sido cinco × dos.
 
-  **Falta desplegar la edge function** — el archivo está en el repo y el deploy
-  no lo hace Claude: es el camino del cobro. Hasta que se despliegue, las tres
-  columnas quedan en NULL y la app no muestra nada, que es el comportamiento de
-  antes. Detalle en `Seven Seas Ops/El cambio agendado de suscripción.md`.
+  **La edge function SÍ está desplegada** — esto decía «falta desplegar» y era
+  falso. Medido el 29/11 contra Supabase: `paddle-webhook` v12, desplegada el
+  **14/10 a las 18:39**, y el código en vivo trae el cambio agendado y la guardia
+  de `occurred_at`. **Las tres columnas en NULL NO prueban lo contrario**: no hubo
+  ningún evento de suscripción desde la baja del 30/09, así que siguen en NULL con
+  la función desplegada. Medir el despliegue mirando los datos era medir con la
+  herramienta equivocada; se mide leyendo la función desplegada. Detalle en
+  `Seven Seas Ops/El cambio agendado de suscripción.md`.
 
   **Hallazgo aparte, sin tocar:** el webhook escribe `subscription_status` —que
   es lo que habilita el acceso— **sin guardia de orden**. Un evento viejo que
