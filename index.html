@@ -4698,7 +4698,13 @@ function esLecturaDeLaBase(input, init) {
 //
 // Volver atrás es esta sola línea: `'apagado'`. `lectura-con-plazo.test.js`
 // corre la librería verdadera en las dos posiciones.
-let LECTURA_CON_PLAZO = 'apagado';   // 'apagado' | 'encendido'
+//
+// PRENDIDO el 01/12, decidido por Fran, después de probarlo en Chrome sobre el
+// sitio en vivo con su cuenta: red colgada → 10.005 ms la primera lectura, con la
+// copia en pantalla, y 1 ms las siguientes. Lo que no está probado es el número:
+// si en un barco 10 s resulta corto para una señal lenta pero viva, se mueve
+// `PLAZO_DE_LECTURA_MS`, no se apaga esto.
+let LECTURA_CON_PLAZO = 'encendido';   // 'apagado' | 'encendido'
 
 function lecturaConPlazo() { return LECTURA_CON_PLAZO === 'encendido'; }
 
@@ -9950,7 +9956,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-01a';
+const BUILD_WEB = '2026-12-01b';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -12024,6 +12030,14 @@ async function renderWeekView() {
   // necesitan red: borrarlos deja la pantalla pareciendo rota, que fue
   // exactamente lo que reportó Fran. El aviso va arriba y el calendario queda.
   const aviso = avisoDeCalendario(errSalidas, deCopia, guardado);
+  // Sin datos ni copia, un día vacío NO dice «Sin salidas». El comentario de
+  // `avisoDeCalendario()` siempre prometió que «un día sin chips no afirma que no
+  // haya nada», y cada día vacío lo afirmaba igual con ese texto: siete «Sin
+  // salidas» abajo de un «sin conexión». Visto el 01/12 en Chrome probando el
+  // plazo de lectura, con una semana sin copia guardada. Es la regla 10: si no
+  // se pudo medir, no se afirma. Con copia sí se dice, porque la copia es una
+  // medición de ese rango y el aviso lleva la fecha.
+  const falloSinCopia = !!errSalidas && !deCopia;
   const today = new Date();
   const days = Array.from({length:7}, (_,i) => addDays(start, i));
   const dayNames = [t('day_sun'),t('day_mon'),t('day_tue'),t('day_wed'),t('day_thu'),t('day_fri'),t('day_sat')];
@@ -12043,7 +12057,7 @@ async function renderWeekView() {
     return `<div class="week-day-col-v3" onclick="calDate=new Date('${fechaLocal(d)}T12:00:00');calView='day';document.querySelectorAll('.cal-view-btn').forEach(b=>b.classList.toggle('active',b.dataset.view==='day'));renderCalendar()">
       <div class="week-day-col-header-v3 ${isToday?'today':''}">${dayNames[i]} ${d.getDate()}</div>
       <div class="week-day-col-body-v3">
-        ${chips || `<div class="week-day-empty-v3">${t('cal_no_trips')}</div>`}
+        ${chips || (falloSinCopia ? '' : `<div class="week-day-empty-v3">${t('cal_no_trips')}</div>`)}
       </div>
     </div>`;
   }).join('');

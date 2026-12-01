@@ -54,7 +54,7 @@ const MINIMOS = {
   'acta-pendiente-sin-senal.test.js': 20,
   'autoria-de-tildes.test.js':      41,
   'borrados-avisan.test.js':        17,
-  'calendario-con-copia.test.js':   29,
+  'calendario-con-copia.test.js':   34,
   'cambio-agendado.test.js':        28,
   'checklist-progress.test.js':     58,
   'cadencias-noche-y-semanal.test.js': 65,

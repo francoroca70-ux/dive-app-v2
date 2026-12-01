@@ -73,7 +73,11 @@ async function medir(fn,tope){
   // ─── 1 · Es UN interruptor, y empieza apagado ────────────────────────────
   const apariciones=(html.match(/LECTURA_CON_PLAZO/g)||[]).length;
   chk('LECTURA_CON_PLAZO aparece exactamente dos veces',apariciones===2,apariciones+' veces');
-  chk('en producción arranca APAGADO (regla 8)',/let LECTURA_CON_PLAZO = 'apagado';/.test(html));
+  // Prendido por Fran el 01/12. Si alguien lo cambia, que sea a propósito y que
+  // este test lo diga: la posición de un interruptor en producción no se mueve
+  // como efecto colateral de otro commit.
+  chk('en producción está PRENDIDO (decidido por Fran el 01/12)',
+    /let LECTURA_CON_PLAZO = 'encendido';/.test(html));
   chk('los plazos reales son 10 s y 30 s',
     /let PLAZO_DE_LECTURA_MS = 10000;/.test(html) && /let PAUSA_TRAS_RED_MUERTA_MS = 30000;/.test(html));
 

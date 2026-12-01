@@ -808,6 +808,14 @@ haciéndose pasar por Fran devuelve filas — 9 plantillas y 156 ítems.
 > - una **escritura** y la autenticación siguen como `TypeError` sin `code`: de esa
 >   forma depende que una escritura se **encole** y que la sesión no se borre.
 >
+> **Y con señal pero sin datos** (el teléfono dice `onLine === true` y nada
+> contesta), `LECTURA_CON_PLAZO` —**prendido el 01/12 por Fran**— corta una
+> lectura a los **10 s** y da la red por muerta **30 s**: las lecturas siguientes
+> vuelven al instante. Sin eso eran ~56 s por lectura. Sólo lecturas: una
+> escritura cancelada podría haber llegado igual y duplicarse al reintentar. El
+> número está elegido sobre la peor lectura sana medida (1.042 ms), no probado en
+> un barco; si hay que moverlo, es `PLAZO_DE_LECTURA_MS`.
+>
 > «Simplificarlas» a una sola forma rompe una de las dos cosas. Los dos lados los
 > cuida `_tests/sin-red-no-espera.test.js`, que corre la **librería verdadera**: el
 > test viejo usaba un Supabase de mentira que no reintenta y por eso estaba en

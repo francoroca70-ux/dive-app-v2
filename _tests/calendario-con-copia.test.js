@@ -50,7 +50,8 @@ const hook=main+"\n;window.__t={setOrg:(id)=>{currentOrgId=id;},setLoc:(id)=>{cu
   "nombre:(a,b)=>nombreEnCacheDeRangoDeSalidas(a,b),"+
   "clave:(n)=>cacheLocalClave(n),podar:()=>podarCopiasDeCalendario(),"+
   "guardar:(n,d)=>cacheLocalGuardar(n,d),"+
-  "aviso:(e,c,g)=>avisoDeCalendario(e,c,g)};";
+  "aviso:(e,c,g)=>avisoDeCalendario(e,c,g),"+
+  "semana:async(d)=>{calDate=d;await renderWeekView();return document.getElementById('cal-body').innerHTML;}};";
 let boot=null; try{window.eval(hook);}catch(e){boot=e;}
 
 let fail=0, corridas=0;
@@ -192,6 +193,27 @@ chk('la clave distingue el rango',window.__t.nombre('2026-11-01','2026-11-30')!=
     'una copia sin fecha se lee como el dato de hoy');
   const avErr=window.__t.aviso({message:'Failed to fetch'},false,null);
   chk('con error y sin copia, el aviso aparece igual',avErr.length>0);
+
+  // ─── 9 · Sin datos ni copia, la semana no dice «Sin salidas» ─────────────
+  //
+  // Visto el 01/12 en Chrome: «sin conexión» arriba y siete «Sin salidas» abajo.
+  // Lo segundo afirma algo que no se pudo medir (regla 10).
+  const hayCalBody=!!window.document.getElementById('cal-body');
+  chk('(preparación) existe cal-body',hayCalBody);
+  if(hayCalBody){
+    const noTrips=window.eval("t('cal_no_trips')");
+    const semanaRara=new Date('2031-03-12T12:00:00');   // un rango sin copia guardada
+    errorBase={message:'TypeError: Failed to fetch',code:''}; filas=null;
+    const falla=await window.__t.semana(semanaRara);
+    chk('sin datos ni copia: ningún día dice «Sin salidas»',!falla.includes(noTrips),
+      (falla.split(noTrips).length-1)+' veces');
+    chk('sin datos ni copia: la grilla se dibuja igual',/week-grid-wrapper-v3/.test(falla));
+    chk('sin datos ni copia: el aviso está arriba',/cal-aviso/.test(falla));
+    errorBase=null; filas=[];
+    const vacia=await window.__t.semana(new Date('2031-04-16T12:00:00'));
+    chk('con la lectura buena y vacía: cada día SÍ dice «Sin salidas»',
+      vacia.split(noTrips).length-1===7,(vacia.split(noTrips).length-1)+' veces');
+  }
 
   console.log('\n'+corridas+' corridas, '+fail+' fallos');
   process.exit(fail);
