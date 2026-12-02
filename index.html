@@ -4907,6 +4907,7 @@ const TRANSLATIONS = {
     day_sun: 'Sun', day_mon: 'Mon', day_tue: 'Tue', day_wed: 'Wed', day_thu: 'Thu', day_fri: 'Fri', day_sat: 'Sat',
     cal_no_trips: 'No trips', cal_no_boat: 'No boat', cal_guests_suffix: 'guests', cal_guests_suffix_one: 'guest', cal_more: 'more', cal_trip_fallback: 'Trip',
     cal_no_trips_day: 'No trips scheduled for this day.', cal_add_trip: '+ Add a trip', cal_yesterday: '← Yesterday',
+    trip_status_scheduled: 'Scheduled', trip_status_completed: 'Completed', trip_status_cancelled: 'Cancelled',
     trip_guests: 'Guests', trip_crew: 'Crew', trip_owed: 'Owed', trip_paid: 'Paid', trip_tanks_needed: 'tanks needed',
     cat_diving: 'Diving', cat_charter_yacht: 'Charter & Yacht', cat_surf: 'Surf', cat_fishing: 'Fishing', cat_freediving: 'Freediving',
 
@@ -5838,6 +5839,7 @@ const TRANSLATIONS = {
     day_sun: 'Dom', day_mon: 'Lun', day_tue: 'Mar', day_wed: 'Mié', day_thu: 'Jue', day_fri: 'Vie', day_sat: 'Sáb',
     cal_no_trips: 'Sin salidas', cal_no_boat: 'Sin embarcación', cal_guests_suffix: 'huéspedes', cal_guests_suffix_one: 'huésped', cal_more: 'más', cal_trip_fallback: 'Salida',
     cal_no_trips_day: 'No hay salidas programadas para este día.', cal_add_trip: '+ Agregar salida', cal_yesterday: '← Ayer',
+    trip_status_scheduled: 'Programada', trip_status_completed: 'Completada', trip_status_cancelled: 'Cancelada',
     trip_guests: 'Huéspedes', trip_crew: 'Tripulación', trip_owed: 'Adeudado', trip_paid: 'Pagado', trip_tanks_needed: 'tanques necesarios',
     cat_diving: 'Buceo', cat_charter_yacht: 'Charter y Yate', cat_surf: 'Surf', cat_fishing: 'Pesca', cat_freediving: 'Apnea',
 
@@ -9958,7 +9960,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-02a';
+const BUILD_WEB = '2026-12-02b';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -12100,6 +12102,21 @@ async function renderDayView() {
   body.innerHTML = aviso + dayTrips.map(tr => tripCard(tr, paidByTrip[tr.id] || 0)).join('');
 }
 
+// El estado de una salida, como lo lee una persona. La tarjeta mostraba el valor
+// crudo de la base —`scheduled`, en mayúsculas por el CSS— también con la app en
+// español: se escapó del barrido de inglés duro del 29/10 porque no es un texto
+// escrito en el código, es un DATO que se pintaba tal cual. Visto el 02/12.
+//
+// Los tres valores son los del CHECK `trips_status_check` (medido el 02/12). Uno
+// que no esté acá se muestra crudo antes que vacío: un estado nuevo en la base
+// tiene que verse, aunque sea en inglés, para que alguien note que falta.
+// La clase CSS sigue usando el valor crudo, que es su trabajo.
+function etiquetaDeEstadoDeSalida(estado) {
+  const clave = 'trip_status_' + estado;
+  const texto = t(clave);
+  return texto && texto !== clave ? texto : String(estado || '');
+}
+
 function tripCard(trip, paid) {
   const guestCount = trip.max_guests || 0;
   const capacity = trip.boats?.capacity;
@@ -12130,7 +12147,7 @@ function tripCard(trip, paid) {
           <span>${escapeHtml(trTypeName(trip.trip_type)?.replace(/_/g,' ') || '')}</span>
         </div>
       </div>
-      <span class="trip-status-badge ${trip.status}">${trip.status}</span>
+      <span class="trip-status-badge ${trip.status}">${escapeHtml(etiquetaDeEstadoDeSalida(trip.status))}</span>
     </div>
     <div class="trip-card-footer">
       <div class="trip-stat">${t('trip_guests')}: <strong>${guestCount}${capacity ? '/' + capacity : ''}</strong></div>

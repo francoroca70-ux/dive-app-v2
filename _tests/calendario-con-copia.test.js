@@ -55,7 +55,8 @@ const hook=main+"\n;window.__t={setOrg:(id)=>{currentOrgId=id;},setLoc:(id)=>{cu
   "dia:async(d)=>{calDate=d;await renderDayView();return document.getElementById('cal-body').innerHTML;},"+
   "ventana:(d)=>ventanaDeCalendario(d),guardarVentana:()=>guardarVentanaDeCalendario(new Date('2026-12-02T12:00:00')),"+
   "olvidarVentana:()=>{ventanaGuardadaEn=0;},prefijoVentana:()=>cacheLocalClave(prefijoDeVentanaDeCalendario()),"+
-  "contiene:(a,b)=>copiaQueContieneElRango(a,b),fecha:(d)=>fechaLocal(d)};";
+  "contiene:(a,b)=>copiaQueContieneElRango(a,b),fecha:(d)=>fechaLocal(d),"+
+  "tarjeta:(tr)=>tripCard(tr,0),idioma:(l)=>{currentLanguage=l;},verIdioma:()=>currentLanguage};";
 let boot=null; try{window.eval(hook);}catch(e){boot=e;}
 
 let fail=0, corridas=0;
@@ -296,6 +297,25 @@ chk('la clave distingue el rango',window.__t.nombre('2026-11-01','2026-11-30')!=
     chk('día vacío según la copia: el aviso de la copia está arriba',/cal-aviso/.test(vacioCopia));
   }
   errorBase=null;
+
+  // ─── 13 · El estado de la salida se lee en el idioma de quien mira ───────
+  //
+  // Visto el 02/12: la tarjeta decía «SCHEDULED» con la app en español. Los
+  // tres valores son los del CHECK `trips_status_check`.
+  const idiomaAntes=window.__t.verIdioma();
+  const insignia=(html)=>((html.match(/class="trip-status-badge[^"]*">([^<]*)</)||[])[1]||'').trim();
+  const sal=(st)=>({id:'x',trip_date:'2026-12-02',trip_time:'09:00:00',status:st,trip_groups:[],trip_crew:[]});
+  const ESTADOS={scheduled:['Scheduled','Programada'],completed:['Completed','Completada'],cancelled:['Cancelled','Cancelada']};
+  for(const [st,[en,es]] of Object.entries(ESTADOS)){
+    window.__t.idioma('es');
+    chk('en español, '+st+' se lee «'+es+'»',insignia(window.__t.tarjeta(sal(st)))===es,insignia(window.__t.tarjeta(sal(st))));
+    window.__t.idioma('en');
+    chk('en inglés, '+st+' se lee «'+en+'»',insignia(window.__t.tarjeta(sal(st)))===en);
+  }
+  window.__t.idioma('es');
+  chk('un estado que no conocemos se ve crudo, no vacío',insignia(window.__t.tarjeta(sal('raro')))==='raro');
+  chk('la clase CSS sigue usando el valor crudo',/trip-status-badge cancelled/.test(window.__t.tarjeta(sal('cancelled'))));
+  window.__t.idioma(idiomaAntes);
 
   console.log('\n'+corridas+' corridas, '+fail+' fallos');
   process.exit(fail);
