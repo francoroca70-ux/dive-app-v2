@@ -8071,6 +8071,8 @@ window.addEventListener('online', async () => {
   // de lo que prometía el trabajo en curso compartido: tus tildes salen Y los
   // de los demás entran.
   refrescarChecklistVisible();
+  // Y la ventana del calendario se pone al día, para el próximo corte.
+  guardarVentanaDeCalendarioEnSegundoPlano();
 });
 
 // ─── ACCEPT INVITE ───
@@ -9956,7 +9958,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-01b';
+const BUILD_WEB = '2026-12-02a';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -10131,6 +10133,9 @@ async function initAuthInner() {
     guardarIdentidadLocal();
     updateOfflineBanner();
     flushOfflineQueue();
+    // Las próximas semanas del calendario, para tenerlas sin señal. Después
+    // del arranque y sin esperarla: no puede sumar tiempo a abrir la app.
+    guardarVentanaDeCalendarioEnSegundoPlano();
     showScreen('app');
   } else {
     // Antes de dar a alguien por deslogueado: ¿será que la sesión está y sólo
@@ -11879,6 +11884,133 @@ function podarCopiasDeCalendario() {
   }
 }
 
+// La consulta de las salidas de un rango, en UN lugar: la usan las tres vistas
+// (por `fetchTripsForRange`) y la ventana que se guarda sola. Si fueran dos
+// consultas, la copia de la ventana podría traer otras columnas que las que la
+// pantalla espera, y una salida sacada de la copia se dibujaría distinta.
+function consultaDeSalidasDelRango(startStr, endStr) {
+  let query = tripsVigentes(
+      '*, boats(name, capacity), participants(id), trip_crew(staff(full_name)), trip_groups(trip_type_id, price_per_person, crew_hire_total, participants(id, rental_surcharge))')
+    .eq('org_id', currentOrgId)
+    .lte('trip_date', endStr)
+    .or(`end_date.gte.${startStr},and(end_date.is.null,trip_date.gte.${startStr})`)
+    .order('trip_time');
+  if (currentLocationId) query = query.eq('location_id', currentLocationId);
+  return query;
+}
+
+// ─── La ventana hacia adelante, guardada sola ───
+//
+// Pedido por Fran el 02/12: sin señal tiene que poder verse **el resto del
+// mes, y siempre al menos cuatro semanas hacia adelante**, aunque estemos en la
+// última semana del mes. Hasta acá sólo había copia de lo que alguien ya había
+// MIRADO con señal: un día nunca abierto solo decía «No se pudo cargar», aunque
+// sus salidas estuvieran adentro de la copia de la semana.
+//
+// La ventana va desde el principio de la semana o del mes —lo que sea antes—
+// hasta el final del mes o el final de la semana de dentro de cuatro semanas
+// —lo que sea después—. Así cubre entera la semana que se está mirando, el mes
+// entero, y cuatro semanas completas hacia adelante en cualquier día del mes.
+// El 02/12 da 29/11 → 02/01, 35 días.
+//
+// Medido el 02/12 con la cuenta de Fran: esa ventana es 1 salida y 1,1 KB, y
+// todo lo que la app guarda en el teléfono suma 23 KB. A ~1,1 KB por salida, un
+// centro con seis salidas por día ocuparía unos 250 KB, muy lejos del límite.
+//
+// Se guarda con OTRO nombre que las copias de lo que se mira (`ventana` y no
+// `rango`), por una razón: la poda tira las copias de rango más viejas, y la
+// ventana no puede caerse porque alguien miró ocho meses distintos esa tarde.
+// Ventana hay UNA por local: la nueva reemplaza a la anterior.
+function ventanaDeCalendario(hoy) {
+  const inicioSemana = getWeekStart(hoy);
+  const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const finMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+  const finCuatroSemanas = addDays(getWeekStart(addDays(hoy, 28)), 6);
+  const inicio = inicioSemana < inicioMes ? inicioSemana : inicioMes;
+  const fin = finMes > finCuatroSemanas ? finMes : finCuatroSemanas;
+  return { startStr: fechaLocal(inicio), endStr: fechaLocal(fin) };
+}
+
+function prefijoDeVentanaDeCalendario() {
+  return `salidas_ventana_${currentLocationId || 'todos'}_`;
+}
+
+let ventanaGuardadaEn = 0;
+const VENTANA_CADA_MS = 10 * 60 * 1000;
+
+// Con señal y en segundo plano: no se espera, y si falla no pasa nada — queda
+// la ventana anterior, que sigue diciendo de cuándo es. Se llama al terminar el
+// arranque y al volver la señal, como mucho cada diez minutos.
+// `hoy` es parámetro para que los tests no dependan del día en que corren.
+async function guardarVentanaDeCalendario(hoy) {
+  try {
+    if (!currentOrgId || !calendarioConCopia()) return false;
+    if (navigator.onLine === false) return false;
+    if (Date.now() - ventanaGuardadaEn < VENTANA_CADA_MS) return false;
+    const { startStr, endStr } = ventanaDeCalendario(hoy || new Date());
+    const { data, error } = await consultaDeSalidasDelRango(startStr, endStr);
+    // El vacío de un fallo no se guarda nunca: es la regla de `leerConCopiaLocal`.
+    if (error || !data) return false;
+    const prefijo = cacheLocalClave(prefijoDeVentanaDeCalendario());
+    const viejas = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefijo)) viejas.push(k);
+    }
+    viejas.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+    const ok = cacheLocalGuardar(prefijoDeVentanaDeCalendario() + startStr + '_' + endStr, data);
+    if (ok) ventanaGuardadaEn = Date.now();
+    return ok;
+  } catch (e) {
+    console.warn('[COPIA] no se pudo guardar la ventana del calendario', e);
+    return false;
+  }
+}
+
+function guardarVentanaDeCalendarioEnSegundoPlano() {
+  setTimeout(() => { guardarVentanaDeCalendario(); }, 2000);
+}
+
+// Sin señal y sin copia propia del rango pedido: se busca una copia que lo
+// CONTENGA —la ventana, o la de una semana o un mes ya mirados— y se toma de
+// ahí lo que cae en el rango, con el mismo criterio que la consulta (empieza
+// antes del fin y termina después del principio).
+//
+// Esto corrige una decisión vieja, escrita más arriba en el comentario de
+// `nombreEnCacheDeRangoDeSalidas`: «cada vista encuentra su propia copia sin
+// recomponer una a partir de otra», porque una semana a caballo de dos meses
+// rompería «derivar de la copia del mes». Ese caso sigue cuidado: una copia sólo
+// sirve si contiene el rango ENTERO, así que una semana partida entre dos meses
+// no la toma de ninguno de los dos. Lo que se descartó era recomponer de a
+// pedazos, no tomar un rango de adentro de otro.
+//
+// Si hay varias que lo contienen, gana la más nueva, y la fecha que se muestra es
+// la de ESA copia.
+function copiaQueContieneElRango(startStr, endStr) {
+  const loc = currentLocationId || 'todos';
+  const prefijos = [`salidas_ventana_${loc}_`, `salidas_rango_${loc}_`].map(p => cacheLocalClave(p));
+  let mejor = null;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const p = k && prefijos.find(x => k.startsWith(x));
+      if (!p) continue;
+      const m = k.slice(p.length).match(/^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/);
+      if (!m || m[1] > startStr || m[2] < endStr) continue;
+      let obj = null;
+      try { obj = JSON.parse(localStorage.getItem(k)); } catch (e) { obj = null; }
+      if (!obj || !Array.isArray(obj.dato)) continue;
+      if (!mejor || (obj.guardado || 0) > (mejor.guardado || 0)) mejor = obj;
+    }
+  } catch (e) {
+    return null;
+  }
+  if (!mejor) return null;
+  const filas = mejor.dato.filter(r => r && r.trip_date <= endStr &&
+    (r.end_date ? r.end_date >= startStr : r.trip_date >= startStr));
+  return { filas, guardado: mejor.guardado || null };
+}
+
 async function fetchTripsForRange(start, end) {
   if (!currentOrgId) return { salidas: [], error: null, deCopia: false, guardado: null };
   const startStr = fechaLocal(start), endStr = fechaLocal(end);
@@ -11886,19 +12018,18 @@ async function fetchTripsForRange(start, end) {
   // El cacheo vive ACÁ y no en las tres vistas, que es donde la tentación lo
   // pondría: día, semana y mes harían cada una su versión de la misma regla y
   // el defecto aparecería en la que se olvidó. Una regla, una función.
-  const { filas, error, deCopia, guardado } = await leerConCopiaLocal({
+  let { filas, error, deCopia, guardado } = await leerConCopiaLocal({
     nombre: calendarioConCopia() ? nombreEnCacheDeRangoDeSalidas(startStr, endStr) : null,
-    leer: () => {
-      let query = tripsVigentes(
-          '*, boats(name, capacity), participants(id), trip_crew(staff(full_name)), trip_groups(trip_type_id, price_per_person, crew_hire_total, participants(id, rental_surcharge))')
-        .eq('org_id', currentOrgId)
-        .lte('trip_date', endStr)
-        .or(`end_date.gte.${startStr},and(end_date.is.null,trip_date.gte.${startStr})`)
-        .order('trip_time');
-      if (currentLocationId) query = query.eq('location_id', currentLocationId);
-      return query;
-    }
+    leer: () => consultaDeSalidasDelRango(startStr, endStr)
   });
+
+  if (error && !deCopia && calendarioConCopia() && copiaLocalEncendida()) {
+    const contenedora = copiaQueContieneElRango(startStr, endStr);
+    if (contenedora) {
+      console.warn('[COPIA] sin copia propia de', startStr, endStr, '— se toma de una que lo contiene');
+      filas = contenedora.filas; deCopia = true; guardado = contenedora.guardado;
+    }
+  }
 
   if (!deCopia && !error) podarCopiasDeCalendario();
 
@@ -11946,8 +12077,14 @@ async function renderDayView() {
   // copia puede ser de antes de que alguien cargara otra salida, así que el
   // riesgo de duplicar es el mismo. Mirar sí, escribir no — la misma línea que
   // separa la planilla de tripulación del selector de firmantes.
-  if (errSalidas && (!dayTrips || dayTrips.length === 0)) {
+  if (errSalidas && !deCopia && (!dayTrips || dayTrips.length === 0)) {
     body.innerHTML = `<div class="day-empty">${escapeHtml(textoDeListaVacia(errSalidas, 'cal_no_trips_day'))}</div>`;
+    return;
+  }
+  // La copia SÍ midió ese día, y lo midió vacío: se dice, con el aviso de la
+  // copia y su fecha arriba. Sin botones, por lo de arriba.
+  if (deCopia && (!dayTrips || dayTrips.length === 0)) {
+    body.innerHTML = aviso + `<div class="day-empty">${t('cal_no_trips_day')}</div>`;
     return;
   }
   if (dayTrips.length === 0) {

@@ -51,7 +51,11 @@ const hook=main+"\n;window.__t={setOrg:(id)=>{currentOrgId=id;},setLoc:(id)=>{cu
   "clave:(n)=>cacheLocalClave(n),podar:()=>podarCopiasDeCalendario(),"+
   "guardar:(n,d)=>cacheLocalGuardar(n,d),"+
   "aviso:(e,c,g)=>avisoDeCalendario(e,c,g),"+
-  "semana:async(d)=>{calDate=d;await renderWeekView();return document.getElementById('cal-body').innerHTML;}};";
+  "semana:async(d)=>{calDate=d;await renderWeekView();return document.getElementById('cal-body').innerHTML;},"+
+  "dia:async(d)=>{calDate=d;await renderDayView();return document.getElementById('cal-body').innerHTML;},"+
+  "ventana:(d)=>ventanaDeCalendario(d),guardarVentana:()=>guardarVentanaDeCalendario(new Date('2026-12-02T12:00:00')),"+
+  "olvidarVentana:()=>{ventanaGuardadaEn=0;},prefijoVentana:()=>cacheLocalClave(prefijoDeVentanaDeCalendario()),"+
+  "contiene:(a,b)=>copiaQueContieneElRango(a,b),fecha:(d)=>fechaLocal(d)};";
 let boot=null; try{window.eval(hook);}catch(e){boot=e;}
 
 let fail=0, corridas=0;
@@ -214,6 +218,84 @@ chk('la clave distingue el rango',window.__t.nombre('2026-11-01','2026-11-30')!=
     chk('con la lectura buena y vacía: cada día SÍ dice «Sin salidas»',
       vacia.split(noTrips).length-1===7,(vacia.split(noTrips).length-1)+' veces');
   }
+
+  // ─── 10 · La ventana hacia adelante: qué cubre ───────────────────────────
+  //
+  // Pedido por Fran el 02/12: sin señal, el resto del mes y SIEMPRE al menos
+  // cuatro semanas hacia adelante, aunque sea el último día del mes. Se afirma
+  // para cada día de dos años, no para un ejemplo.
+  window.__t.copia('encendido');
+  const v1=window.__t.ventana(new Date('2026-12-02T12:00:00'));
+  chk('el 02/12 la ventana va del 29/11 al 02/01',v1.startStr==='2026-11-29'&&v1.endStr==='2027-01-02',
+    v1.startStr+' → '+v1.endStr);
+  let malos=[];
+  for(let d=new Date('2026-01-01T12:00:00'); d<new Date('2028-01-01T12:00:00'); d.setDate(d.getDate()+1)){
+    const v=window.__t.ventana(new Date(d));
+    const hoy=window.__t.fecha(d);
+    const masCuatro=window.__t.fecha(new Date(d.getTime()+28*864e5));
+    const finMes=window.__t.fecha(new Date(d.getFullYear(),d.getMonth()+1,0,12));
+    const iniMes=window.__t.fecha(new Date(d.getFullYear(),d.getMonth(),1,12));
+    const iniSem=window.__t.fecha(new Date(d.getTime()-d.getDay()*864e5));
+    if(!(v.startStr<=hoy && v.startStr<=iniMes && v.startStr<=iniSem && v.endStr>=masCuatro && v.endStr>=finMes)) malos.push(hoy);
+  }
+  chk('en cada día de 2026 y 2027 cubre el mes entero, la semana y 4 semanas adelante',malos.length===0,
+    malos.length?malos.slice(0,3).join(', '):'730 días');
+  const vUlt=window.__t.ventana(new Date('2026-12-31T12:00:00'));
+  chk('el último día del mes llega a 4 semanas adelante',vUlt.endStr>='2027-01-28',vUlt.endStr);
+
+  // ─── 11 · Guardar la ventana ─────────────────────────────────────────────
+  window.localStorage.clear();
+  const filasVentana=[
+    {id:'v1',trip_date:'2026-12-03',end_date:null,trip_time:'09:00'},
+    {id:'v2',trip_date:'2026-12-20',end_date:null,trip_time:'09:00'},
+    {id:'v3',trip_date:'2026-12-09',end_date:'2026-12-12',trip_time:'09:00'}];
+  errorBase=null; filas=filasVentana; window.__t.olvidarVentana();
+  const g1=await window.__t.guardarVentana();
+  const clavesVentana=()=>{const p=window.__t.prefijoVentana();const r=[];for(let i=0;i<window.localStorage.length;i++){const k=window.localStorage.key(i);if(k.startsWith(p))r.push(k);}return r;};
+  chk('con señal, la ventana se guarda',g1===true && clavesVentana().length===1,clavesVentana().join(','));
+  const g2=await window.__t.guardarVentana();
+  chk('no se vuelve a pedir antes de diez minutos',g2===false);
+  window.__t.olvidarVentana(); errorBase={message:'Failed to fetch',code:''};
+  const g3=await window.__t.guardarVentana();
+  chk('si la lectura falla, NO se guarda el vacío y queda la anterior',g3===false && clavesVentana().length===1);
+  errorBase=null; window.__t.olvidarVentana();
+  await window.__t.guardarVentana();
+  chk('una ventana nueva reemplaza a la anterior: hay una sola',clavesVentana().length===1);
+  window.__t.copia('apagado'); window.__t.olvidarVentana();
+  chk('con la copia del calendario apagada, no se guarda',(await window.__t.guardarVentana())===false);
+  window.__t.copia('encendido');
+
+  // La poda de las copias de rango no se lleva la ventana.
+  for(let i=0;i<12;i++) window.__t.guardar(window.__t.nombre('2025-0'+((i%9)+1)+'-01','2025-0'+((i%9)+1)+'-2'+i%10),[]);
+  window.__t.podar();
+  chk('la poda de copias de rango no toca la ventana',clavesVentana().length===1);
+
+  // ─── 12 · Sin señal, el rango se toma de la copia que lo contiene ────────
+  const dia3=window.__t.contiene('2026-12-03','2026-12-03');
+  chk('un día de adentro de la ventana sale de ahí',dia3 && dia3.filas.length===1 && dia3.filas[0].id==='v1',
+    dia3?dia3.filas.map(f=>f.id).join(','):'nada');
+  const dia10=window.__t.contiene('2026-12-10','2026-12-10');
+  chk('una salida de varios días aparece en un día del medio',dia10 && dia10.filas.some(f=>f.id==='v3'));
+  const fuera=window.__t.contiene('2026-12-28','2027-01-10');
+  chk('un rango que se sale de la ventana NO se toma de ella',fuera===null);
+
+  errorBase={message:'TypeError: Failed to fetch',code:''}; filas=null;
+  const r20=await window.__t.rango(new Date('2026-12-20T12:00:00'),new Date('2026-12-20T12:00:00'));
+  chk('sin señal y sin copia propia, el día sale de la ventana',r20.deCopia===true && r20.salidas.length===1 && r20.salidas[0].id==='v2',
+    r20.salidas.map(s=>s.id).join(','));
+  chk('y lleva la fecha de la ventana',!!r20.guardado);
+  chk('y sigue devolviendo el error, para no ofrecer escribir',!!r20.error);
+
+  // Un día de la ventana SIN salidas: la copia lo midió vacío.
+  if(hayCalBody){
+    const vacioCopia=await window.__t.dia(new Date('2026-12-05T12:00:00'));
+    const noTripsDay=window.eval("t('cal_no_trips_day')"), noPudo=window.eval("t('lec_no_se_pudo')");
+    chk('día vacío según la copia: dice «no hay salidas»',vacioCopia.includes(noTripsDay));
+    chk('día vacío según la copia: NO dice «no se pudo cargar»',!vacioCopia.includes(noPudo));
+    chk('día vacío según la copia: no ofrece agregar una salida',!/openNewTrip\(\)/.test(vacioCopia));
+    chk('día vacío según la copia: el aviso de la copia está arriba',/cal-aviso/.test(vacioCopia));
+  }
+  errorBase=null;
 
   console.log('\n'+corridas+' corridas, '+fail+' fallos');
   process.exit(fail);
