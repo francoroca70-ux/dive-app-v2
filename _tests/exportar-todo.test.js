@@ -58,7 +58,8 @@ const hook=main+"\n;window.__t={org:(id)=>{currentOrgId=id;},loc:(id)=>{currentL
   "rol:(r)=>{currentUserRole=r;},exportar:(f)=>exportAllShopRecords(f),datos:(f)=>descargarArchivoDeDatos(f),"+
   "leerTodo:(a)=>leerTodasLasFilas(a),sb:()=>sb,zip:(a,d)=>armarZip(a,d),csv:(f)=>aCsv(f),celda:(v)=>celdaCsv(v),"+
   "exportado:()=>!!window._closeShopExported,olvidar:()=>{window._closeShopExported=false;},"+
-  "tablas:()=>TABLAS_DEL_ARCHIVO_DE_DATOS,t:(k)=>t(k)};";
+  "tablas:()=>TABLAS_DEL_ARCHIVO_DE_DATOS,t:(k)=>t(k),idioma:(l)=>{currentLanguage=l;},"+
+  "hojas:(tb,c)=>hojasLegibles(tb,c),xlsx:(h)=>armarXlsx(h)};";
 let boot=null; try{window.eval(hook);}catch(e){boot=e;}
 
 let fail=0, corridas=0;
@@ -183,17 +184,72 @@ function cargarCentro(){
   const z=leerZip(bytes);
   const nombres=Object.keys(z);
   chk('el ZIP se abre y todos los CRC coinciden',nombres.length>5 && nombres.every(n=>z[n].crcOk && z[n].firma),nombres.length+' archivos');
-  chk('trae LEEME, datos.json y una planilla por tabla',['LEEME.txt','datos.json','trips.csv','participants.csv','maintenance_logs.csv','cash_ups.csv','gear_stock.csv'].every(n=>nombres.includes(n)));
-  const json=JSON.parse(z['datos.json'].texto);
+  chk('trae LEEME y, en para-otro-sistema/, datos.json y una planilla por tabla',['LEEME.txt'].concat(['datos.json','trips.csv','participants.csv','maintenance_logs.csv','cash_ups.csv','gear_stock.csv'].map(n=>'para-otro-sistema/'+n)).every(n=>nombres.includes(n)));
+  const libroNombre=nombres.find(n=>n.endsWith('.xlsx'));
+  chk('arriba de todo va el libro .xlsx, con el nombre del centro',!!libroNombre && !libroNombre.includes('/'),libroNombre);
+  const json=JSON.parse(z['para-otro-sistema/datos.json'].texto);
   chk('datos.json tiene el service con su sello',json.maintenance_logs[0].content_hash==='abc123hash');
   chk('las salidas se separan de sus huéspedes',!('trip_groups' in json.trips[0]) && Array.isArray(json.trip_groups));
-  chk('la planilla de caja tiene encabezado y la fila',/cash_up_date/.test(z['cash_ups.csv'].texto) && /2026-11-04/.test(z['cash_ups.csv'].texto));
+  chk('la planilla de caja tiene encabezado y la fila',/cash_up_date/.test(z['para-otro-sistema/cash_ups.csv'].texto) && /2026-11-04/.test(z['para-otro-sistema/cash_ups.csv'].texto));
   chk('ninguna planilla lleva las llaves de los enlaces',!Object.values(z).some(a=>a.texto.includes('SECRETO')));
 
   // Si una tabla falla, no sale archivo.
   fallaEn='payments'; blobs=[];
   chk('si una tabla falla, no se baja ningún archivo',(await window.__t.datos('export-todo-feedback'))===false && blobs.length===0);
   fallaEn=null;
+
+  // ─── 8 · El libro legible (.xlsx) ─────────────────────────────────────────
+  //
+  // Pedido por Fran el 02/12 al abrir el primer archivo: «no se entiende
+  // nada». Lo que se afirma es lo que hace que una PERSONA lo entienda: hojas
+  // con nombre, encabezados en su idioma, nombres en vez de códigos, y que sea
+  // un .xlsx bien formado (todas sus partes, XML válido).
+  window.__t.idioma('es');
+  const tb={
+    locations:[{id:'L1',name:'Muelle norte'}], boats:[{id:'b1',name:'Invincible'}], engines:[{id:'e1',name:'Motor babor'}],
+    staff:[{id:'u-1',full_name:'Franco Roca',role:'front_desk',email:'f@x.com',active:true}],
+    trips:[{id:'t1',trip_date:'2026-11-03',trip_time:'09:00:00',trip_type:'fun_dive',trip_name:'Arrecife norte',boat_id:'b1',location_id:'L1',status:'scheduled'}],
+    participants:[{id:'p1',trip_id:'t1',full_name:'Ana Díaz',is_certified:true,payment_status:'pending'}],
+    trip_crew:[{id:'c1',trip_id:'t1',staff_id:'u-1'}],
+    waivers:[{id:'w1',participant_id:'p1',trip_id:'t1',waiver_type:'liability',method:'paper',signed_at:'2026-11-03T08:00:00Z',signed_by_name:'Pau',document_id:'WV-0001',content_hash:'hhh'}],
+    checklist_completions:[{id:'a1',role:'captain',signed_at:'2026-11-03T08:30:00Z',signed_by:'Franco Roca',completed_items:1,total_items:2,items_source:'hardwired',
+      items_snapshot:[{id:'0',text:'Chalecos a bordo',done:true,by:'Franco Roca',by_at:'2026-11-03T08:10:00Z'},{id:'1',text:'Radio VHF',done:false,why:'Sin batería'}]}],
+    gear:[{id:'g1',name:'Regulador 7',status:'available',location_id:'L1'}], gear_items:[{id:'i1',name:'Traje 5mm'}],
+    gear_stock:[{id:'s1',gear_item_id:'i1',size_label:'M',available_count:6,repair_count:1}],
+    maintenance_logs:[{id:'m1',engine_id:'e1',title:'Cambio de aceite',performed_date:'2026-10-10',cost:120,currency:'USD',sealed_at:'2026-10-10T18:00:00Z',document_id:'SVC-0001',content_hash:'abc'}],
+    payments:[{id:'y1',trip_id:'t1',amount:50,method:'cash',payment_date:'2026-11-03'}],
+    cash_ups:[{id:'k1',cash_up_date:'2026-11-04',total_cash:300,closed_by:'u-1'}], cash_expenses:[{id:'x1',expense_date:'2026-11-04',amount:15,description:'Hielo'}],
+  };
+  const hojas=window.__t.hojas(tb,'Blue water');
+  const nombresHojas=hojas.map(h=>h.nombre);
+  chk('el libro arranca con el Resumen',nombresHojas[0]==='Resumen',nombresHojas[0]);
+  chk('trae una hoja por tema',['Salidas','Huéspedes','Waivers','Checklists firmadas','Checklists ítem por ítem','Equipo','Inventario','Services','Pagos','Cierres de caja','Gastos','Tripulación'].every(n=>nombresHojas.includes(n)),nombresHojas.join(' | '));
+  const hoja=(n)=>hojas.find(h=>h.nombre===n);
+  const textoDe=(n)=>JSON.stringify(hoja(n));
+  chk('los encabezados están en el idioma de la app',hoja('Salidas').columnas[0].titulo==='Fecha' && hoja('Waivers').columnas.some(c=>c.titulo==='Cómo se firmó'));
+  chk('la salida muestra el bote y la tripulación por su nombre',textoDe('Salidas').includes('Invincible') && textoDe('Salidas').includes('Franco Roca') && !textoDe('Salidas').includes('b1'));
+  chk('el waiver dice cómo se firmó, en palabras',textoDe('Waivers').includes('En papel') && textoDe('Waivers').includes('Ana Díaz'));
+  chk('cada ítem de una checklist tiene su fila, con quién lo tildó y por qué faltó',
+    hoja('Checklists ítem por ítem').filas.length===2 && textoDe('Checklists ítem por ítem').includes('Sin batería') && textoDe('Checklists ítem por ítem').includes('Franco Roca'));
+  chk('el service dice el motor por su nombre y lleva el sello',textoDe('Services').includes('Motor babor') && textoDe('Services').includes('SVC-0001'));
+  chk('el rol se lee en palabras, no «front_desk»',!textoDe('Tripulación').includes('front_desk'));
+  chk('los montos van como números, para poder sumarlos',hoja('Pagos').filas[0][2]===50 && hoja('Cierres de caja').filas[0][3]===300);
+  chk('Sí/No en vez de true/false',JSON.stringify(hoja('Huéspedes').filas).includes('"Sí"') && !JSON.stringify(hoja('Huéspedes').filas).includes('true'));
+
+  const libro=window.__t.xlsx(hojas);
+  if(process.env.XLSX_OUT) fs.writeFileSync(process.env.XLSX_OUT, Buffer.from(libro));
+  const partes=leerZip(libro);
+  chk('el .xlsx trae todas sus partes',['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/worksheets/sheet1.xml','xl/worksheets/sheet13.xml'].every(n=>partes[n]),Object.keys(partes).length+' partes');
+  chk('y los CRC de sus partes coinciden',Object.values(partes).every(p=>p.crcOk));
+  const parser=new window.DOMParser();
+  const malformadas=Object.keys(partes).filter(n=>parser.parseFromString(partes[n].texto,'application/xml').getElementsByTagName('parsererror').length);
+  chk('cada parte es XML válido',malformadas.length===0,malformadas.join(','));
+  chk('ninguna hoja lleva los códigos internos del centro',!Object.values(partes).some(p=>p.texto.includes('org-1')));
+  chk('un texto con & < > queda escapado, no rompe el XML',
+    (()=>{ const x=window.__t.xlsx([{nombre:'Prueba',columnas:[{titulo:'A'}],filas:[['Tom & Jerry <3']]}]); const p=leerZip(x)['xl/worksheets/sheet1.xml'].texto;
+      return p.includes('Tom &amp; Jerry &lt;3') && !parser.parseFromString(p,'application/xml').getElementsByTagName('parsererror').length; })());
+  window.__t.idioma('en');
+  chk('en inglés, el libro sale en inglés',window.__t.hojas(tb,'Blue water')[1].nombre==='Trips');
 
   // ─── 7 · Las celdas de las planillas
   chk('un nombre con coma va entre comillas',window.__t.celda('Roca, Franco')==='"Roca, Franco"');
