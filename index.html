@@ -9960,7 +9960,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-02b';
+const BUILD_WEB = '2026-12-02c';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -11923,13 +11923,23 @@ function consultaDeSalidasDelRango(startStr, endStr) {
 // `rango`), por una razón: la poda tira las copias de rango más viejas, y la
 // ventana no puede caerse porque alguien miró ocho meses distintos esa tarde.
 // Ventana hay UNA por local: la nueva reemplaza a la anterior.
+//
+// 02/12, MISMO DÍA: DE CUATRO A OCHO SEMANAS, pedido por Fran pensando en quien
+// toma reservas — en un barco sin señal le preguntan por una fecha de dentro de
+// seis semanas o más. Ojo con lo que esto da y lo que no: sin señal se puede VER
+// qué hay; CARGAR la reserva sigue necesitando señal, porque el calendario lo
+// editan varios a la vez. Medido: ~1,1 KB por salida, así que un centro con seis
+// salidas por día ocupa unos 430 KB en esta ventana, contra unos 5 MB de
+// almacenamiento. Si alguna vez molesta el espacio, se baja este número.
+const SEMANAS_HACIA_ADELANTE = 8;
+
 function ventanaDeCalendario(hoy) {
   const inicioSemana = getWeekStart(hoy);
   const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
   const finMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-  const finCuatroSemanas = addDays(getWeekStart(addDays(hoy, 28)), 6);
+  const finSemanasAdelante = addDays(getWeekStart(addDays(hoy, SEMANAS_HACIA_ADELANTE * 7)), 6);
   const inicio = inicioSemana < inicioMes ? inicioSemana : inicioMes;
-  const fin = finMes > finCuatroSemanas ? finMes : finCuatroSemanas;
+  const fin = finMes > finSemanasAdelante ? finMes : finSemanasAdelante;
   return { startStr: fechaLocal(inicio), endStr: fechaLocal(fin) };
 }
 

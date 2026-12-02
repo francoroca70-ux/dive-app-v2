@@ -227,22 +227,22 @@ chk('la clave distingue el rango',window.__t.nombre('2026-11-01','2026-11-30')!=
   // para cada día de dos años, no para un ejemplo.
   window.__t.copia('encendido');
   const v1=window.__t.ventana(new Date('2026-12-02T12:00:00'));
-  chk('el 02/12 la ventana va del 29/11 al 02/01',v1.startStr==='2026-11-29'&&v1.endStr==='2027-01-02',
+  chk('el 02/12 la ventana va del 29/11 al 30/01 (8 semanas)',v1.startStr==='2026-11-29'&&v1.endStr==='2027-01-30',
     v1.startStr+' → '+v1.endStr);
   let malos=[];
   for(let d=new Date('2026-01-01T12:00:00'); d<new Date('2028-01-01T12:00:00'); d.setDate(d.getDate()+1)){
     const v=window.__t.ventana(new Date(d));
     const hoy=window.__t.fecha(d);
-    const masCuatro=window.__t.fecha(new Date(d.getTime()+28*864e5));
+    const masOcho=window.__t.fecha(new Date(d.getTime()+56*864e5));
     const finMes=window.__t.fecha(new Date(d.getFullYear(),d.getMonth()+1,0,12));
     const iniMes=window.__t.fecha(new Date(d.getFullYear(),d.getMonth(),1,12));
     const iniSem=window.__t.fecha(new Date(d.getTime()-d.getDay()*864e5));
-    if(!(v.startStr<=hoy && v.startStr<=iniMes && v.startStr<=iniSem && v.endStr>=masCuatro && v.endStr>=finMes)) malos.push(hoy);
+    if(!(v.startStr<=hoy && v.startStr<=iniMes && v.startStr<=iniSem && v.endStr>=masOcho && v.endStr>=finMes)) malos.push(hoy);
   }
-  chk('en cada día de 2026 y 2027 cubre el mes entero, la semana y 4 semanas adelante',malos.length===0,
+  chk('en cada día de 2026 y 2027 cubre el mes entero, la semana y 8 semanas adelante',malos.length===0,
     malos.length?malos.slice(0,3).join(', '):'730 días');
   const vUlt=window.__t.ventana(new Date('2026-12-31T12:00:00'));
-  chk('el último día del mes llega a 4 semanas adelante',vUlt.endStr>='2027-01-28',vUlt.endStr);
+  chk('el último día del mes llega a 8 semanas adelante',vUlt.endStr>='2027-02-25',vUlt.endStr);
 
   // ─── 11 · Guardar la ventana ─────────────────────────────────────────────
   window.localStorage.clear();
@@ -277,7 +277,7 @@ chk('la clave distingue el rango',window.__t.nombre('2026-11-01','2026-11-30')!=
     dia3?dia3.filas.map(f=>f.id).join(','):'nada');
   const dia10=window.__t.contiene('2026-12-10','2026-12-10');
   chk('una salida de varios días aparece en un día del medio',dia10 && dia10.filas.some(f=>f.id==='v3'));
-  const fuera=window.__t.contiene('2026-12-28','2027-01-10');
+  const fuera=window.__t.contiene('2027-01-25','2027-02-10');
   chk('un rango que se sale de la ventana NO se toma de ella',fuera===null);
 
   errorBase={message:'TypeError: Failed to fetch',code:''}; filas=null;
