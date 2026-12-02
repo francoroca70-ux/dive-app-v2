@@ -3723,6 +3723,16 @@ body { background: var(--navy); color: var(--text); }
             <button class="btn-save" id="btn-export-trips" data-i18n="wv_export_day_trips">Export day's trip records</button>
           </div>
           <div style="margin-top:6px;"><span class="save-feedback" id="waiver-export-feedback"></span></div>
+          <!-- Todo el historial: el documento y el archivo de datos. Ver exportAllShopRecords() y descargarArchivoDeDatos(). -->
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border, #e2e8f0);">
+            <div class="card-section-title" style="font-size:0.9rem;" data-i18n="exp_todo_titulo">Full history</div>
+            <p class="card-desc" data-i18n="exp_todo_desc">Everything this shop has logged, across all locations: waivers, checklists, trips, equipment, services and cash-ups.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn-save" id="btn-export-todo" data-i18n="exp_doc_btn">Document to print or save as PDF</button>
+              <button class="btn-save" id="btn-export-datos" data-i18n="exp_datos_btn">Data file (ZIP) to move to another system</button>
+            </div>
+            <div style="margin-top:6px;"><span class="save-feedback" id="export-todo-feedback"></span></div>
+          </div>
           <p id="waiver-export-role-note" style="font-size:0.8rem;color:var(--muted);margin-top:8px;display:none;" data-i18n="wv_export_role_note">Only owners, managers and front desk can download records to a computer. Ask them if you need a copy.</p>
           <div class="warning-banner caution" style="margin-top:10px;font-size:0.78rem;display:block;" data-i18n="wv_export_safety_note">For safety, export and save a copy of each day's records to your own computer at the end of every day.</div>
         </div>
@@ -4477,8 +4487,11 @@ body { background: var(--navy); color: var(--text); }
 
           <div style="margin-top:12px;">
             <div class="card-section-title" style="font-size:0.9rem;" data-i18n="close_shop_step1">Step 1 — Download everything</div>
-            <p class="card-desc" data-i18n="close_shop_step1_desc">Get a full copy of every waiver, checklist, and trip record this shop has ever logged, before you go any further.</p>
-            <button class="btn-cancel" id="btn-close-shop-export" data-i18n="close_shop_export_btn">Download all shop records</button>
+            <p class="card-desc" data-i18n="close_shop_step1_desc">Get a full copy of everything this shop has logged — waivers, checklists, trips, equipment, services and cash-ups — before you go any further.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-cancel" id="btn-close-shop-export" data-i18n="exp_doc_btn">Document to print or save as PDF</button>
+              <button class="btn-cancel" id="btn-close-shop-datos" data-i18n="exp_datos_btn">Data file (ZIP) to move to another system</button>
+            </div>
           </div>
 
           <div style="margin-top:18px;">
@@ -5334,7 +5347,7 @@ const TRANSLATIONS = {
     close_shop_title: "Close This Shop's Account",
     close_shop_desc: "Ending your subscription? This closes the shop for every staff member — nobody will be able to log in anymore. Your records (waivers, checklists, trip history) are kept on file, not deleted, in case you ever need them for a legal or insurance matter. This cannot be undone by you once confirmed.",
     close_shop_step1: 'Step 1 — Download everything',
-    close_shop_step1_desc: 'Get a full copy of every waiver, checklist, and trip record this shop has ever logged, before you go any further.',
+    close_shop_step1_desc: 'Get a full copy of everything this shop has logged — waivers, checklists, trips, equipment, services and cash-ups — before you go any further.',
     close_shop_export_btn: 'Download all shop records',
     close_shop_export_done: "Downloaded. You can now confirm below.",
     close_shop_step2: 'Step 2 — Confirm',
@@ -5559,6 +5572,24 @@ const TRANSLATIONS = {
     wv_export_day_trips: "Export day's trip records",
     wv_export_role_note: 'Only owners, managers and front desk can download records to a computer. Ask them if you need a copy.',
     exp_solo_desde_la_web: 'Exporting and printing are not available in the installed app yet. They work from sevenseasops.com in a browser, on a computer or on this phone.',
+    exp_no_se_pudo_todo: "Couldn't download everything, so nothing was downloaded",
+    exp_staff: 'Staff', exp_serie: 'Serial', exp_ultimo_service: 'Last service', exp_proximo_service: 'Next service',
+    exp_disponibles: 'Available', exp_en_reparacion: 'In repair', exp_hecho_por: 'Done by', exp_repuestos: 'Parts',
+    exp_sellado: 'Sealed', exp_efectivo: 'Cash', exp_tarjeta: 'Card', exp_transferencia: 'Transfer',
+    exp_pendiente: 'Pending', exp_contado: 'Counted', exp_cerrado_por: 'Closed by', exp_generado: 'Generated',
+    exp_count_actas: '{n} checklist sign-offs', exp_count_actas_one: '{n} checklist sign-off',
+    exp_count_services: '{n} services', exp_count_services_one: '{n} service',
+    exp_count_cajas: '{n} cash-ups', exp_count_cajas_one: '{n} cash-up',
+    exp_count_filas: '{n} rows', exp_count_filas_one: '{n} row',
+    exp_sec_waivers: 'Waivers', exp_sec_checklists: 'Checklists', exp_sec_equipo: 'Equipment',
+    exp_sec_stock: 'Inventory by size', exp_sec_services: 'Services and maintenance',
+    exp_sec_cajas: 'Daily cash-ups', exp_sec_gastos: 'Expenses',
+    exp_todo_titulo: 'Full history', exp_todo_desc: 'Everything this shop has logged, across all locations: waivers, checklists, trips, equipment, services and cash-ups.',
+    exp_doc_btn: 'Document to print or save as PDF', exp_datos_btn: 'Data file (ZIP) to move to another system',
+    exp_datos_preparando: 'Preparing the data file...', exp_datos_listo: 'Data file downloaded.',
+    exp_datos_solo_duenio: "Only the owner or a manager can download the data file: it includes every guest's details.",
+    exp_datos_leeme_titulo: 'Seven Seas Ops — data from {centro}',
+    exp_datos_leeme_cuerpo: 'Each .csv file is one table: it opens in Excel or Google Sheets and can be imported into another system. datos.json has everything together. Text cells that start with = + - or @ carry a leading apostrophe so a spreadsheet does not run them as formulas.',
     wv_export_safety_note: "For safety, export and save a copy of each day's records to your own computer at the end of every day.",
     wv_pending_today: 'Not ready yet — Today', wv_waiver_log: 'Waiver Log', wv_daily: 'Daily', wv_weekly: 'Weekly',
     wv_search_guest_ph: 'Search by guest name...',
@@ -6252,7 +6283,7 @@ const TRANSLATIONS = {
     close_shop_title: 'Cerrar la Cuenta de Este Local',
     close_shop_desc: '¿Vas a dar de baja el servicio? Esto cierra el local para todo el personal — nadie va a poder volver a iniciar sesión. Tus registros (formularios, checklists, historial de salidas) se guardan, no se borran, por si alguna vez hagan falta para un tema legal o de seguro. Una vez confirmado, esto no se deshace desde la app.',
     close_shop_step1: 'Paso 1 — Descargá todo',
-    close_shop_step1_desc: 'Obtené una copia completa de cada formulario, checklist y registro de salida que este local haya registrado, antes de continuar.',
+    close_shop_step1_desc: 'Antes de continuar, conviene bajar una copia completa de todo lo que el centro registró: waivers, checklists, salidas, equipo, services y cierres de caja.',
     close_shop_export_btn: 'Descargar todos los registros del local',
     close_shop_export_done: 'Descargado. Ya se puede confirmar abajo.',
     close_shop_step2: 'Paso 2 — Confirmar',
@@ -6463,6 +6494,24 @@ const TRANSLATIONS = {
     wv_export_day_trips: 'Exportar registros de salidas del día',
     wv_export_role_note: 'Solo propietarios, gerentes y recepción pueden descargar registros a una computadora. Para obtener una copia, conviene pedírsela a alguno de ellos.',
     exp_solo_desde_la_web: 'Exportar e imprimir todavía no están disponibles en la app instalada. Funcionan desde sevenseasops.com en un navegador, en una computadora o en este mismo teléfono.',
+    exp_no_se_pudo_todo: 'No se pudo descargar todo, así que no se descargó nada',
+    exp_staff: 'Personal', exp_serie: 'Serie', exp_ultimo_service: 'Último service', exp_proximo_service: 'Próximo service',
+    exp_disponibles: 'Disponibles', exp_en_reparacion: 'En reparación', exp_hecho_por: 'Hecho por', exp_repuestos: 'Repuestos',
+    exp_sellado: 'Sellado', exp_efectivo: 'Efectivo', exp_tarjeta: 'Tarjeta', exp_transferencia: 'Transferencia',
+    exp_pendiente: 'Pendiente', exp_contado: 'Contado', exp_cerrado_por: 'Cerrado por', exp_generado: 'Generado',
+    exp_count_actas: '{n} checklists firmadas', exp_count_actas_one: '{n} checklist firmada',
+    exp_count_services: '{n} services', exp_count_services_one: '{n} service',
+    exp_count_cajas: '{n} cierres de caja', exp_count_cajas_one: '{n} cierre de caja',
+    exp_count_filas: '{n} filas', exp_count_filas_one: '{n} fila',
+    exp_sec_waivers: 'Waivers', exp_sec_checklists: 'Checklists', exp_sec_equipo: 'Equipo',
+    exp_sec_stock: 'Inventario por talle', exp_sec_services: 'Services y mantenimiento',
+    exp_sec_cajas: 'Cierres de caja', exp_sec_gastos: 'Gastos',
+    exp_todo_titulo: 'Todo el historial', exp_todo_desc: 'Todo lo que el centro registró, de todos los locales: waivers, checklists, salidas, equipo, services y cierres de caja.',
+    exp_doc_btn: 'Documento para imprimir o guardar en PDF', exp_datos_btn: 'Archivo de datos (ZIP) para pasar a otro sistema',
+    exp_datos_preparando: 'Preparando el archivo de datos...', exp_datos_listo: 'Archivo de datos descargado.',
+    exp_datos_solo_duenio: 'Sólo el dueño o un encargado pueden bajar el archivo de datos: incluye los datos de todos los huéspedes.',
+    exp_datos_leeme_titulo: 'Seven Seas Ops — datos de {centro}',
+    exp_datos_leeme_cuerpo: 'Cada archivo .csv es una tabla: se abre en Excel o Google Sheets y se puede importar en otro sistema. datos.json tiene todo junto. Las celdas de texto que empiezan con = + - o @ llevan un apóstrofo adelante, para que una planilla no las ejecute como fórmulas.',
     wv_export_safety_note: 'Por seguridad, exporta y guarda una copia de los registros de cada día en tu computadora al final de cada jornada.',
     wv_pending_today: 'Todavía no listos — Hoy', wv_waiver_log: 'Registro de Formularios', wv_daily: 'Diario', wv_weekly: 'Semanal',
     wv_search_guest_ph: 'Buscar por nombre de huésped...',
@@ -9960,7 +10009,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-02c';
+const BUILD_WEB = '2026-12-02d';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -10610,6 +10659,9 @@ document.getElementById('btn-delete-account').addEventListener('click', async ()
 // ─── CLOSE THIS SHOP'S ACCOUNT (owner only) ───
 document.getElementById('btn-close-shop-export').addEventListener('click', () => {
   exportAllShopRecords();
+});
+document.getElementById('btn-close-shop-datos').addEventListener('click', () => {
+  descargarArchivoDeDatos('close-shop-feedback');
 });
 
 // Step 2's confirm button only unlocks once BOTH gates are satisfied: the
@@ -14818,6 +14870,10 @@ async function loadWaivers() {
   document.getElementById('btn-export-waivers').disabled = !canExport;
   document.getElementById('btn-export-checklists').disabled = !canExport;
   document.getElementById('btn-export-trips').disabled = !canExport;
+  document.getElementById('btn-export-todo').disabled = !canExport;
+  // El archivo de datos pide además dueño o encargado: lleva los datos de todos
+  // los huéspedes. Ver puedeDescargarArchivoDeDatos().
+  document.getElementById('btn-export-datos').disabled = !(canExport && puedeDescargarArchivoDeDatos());
   // El aviso dice el motivo que corresponde. Si falta el rol lo dice primero:
   // es el que la persona puede resolver pidiéndole acceso a alguien.
   const avisoDeExport = document.getElementById('waiver-export-role-note');
@@ -15656,6 +15712,14 @@ document.getElementById('btn-export-checklists').addEventListener('click', () =>
   exportChecklistsForDay(date);
 });
 
+// Todo el historial, desde la tarjeta de Export / Backup.
+document.getElementById('btn-export-todo').addEventListener('click', () => {
+  exportAllShopRecords('export-todo-feedback');
+});
+document.getElementById('btn-export-datos').addEventListener('click', () => {
+  descargarArchivoDeDatos('export-todo-feedback');
+});
+
 document.getElementById('btn-export-trips').addEventListener('click', () => {
   if (!canExportShopRecords()) {
     const feedback = document.getElementById('waiver-export-feedback');
@@ -16015,75 +16079,232 @@ async function exportTripRecordsForDay(date) {
 }
 
 // ─── CLOSE THIS SHOP'S ACCOUNT (owner only) ───
-// Full-history export of all three record types in one document, used as the
+// Full-history export of the shop's records in one document, used as the
 // mandatory "download everything" step before an owner can close their shop's
-// account (see closeShopStep2Confirm). Deliberately one combined document
-// instead of three separate exports: three window.open() calls back-to-back
-// risk a popup blocker only allowing the first, and one archive file is a
-// more sensible thing to hand off to an accountant/lawyer anyway. No date
-// filter -- this is the shop's whole history, which is the point.
-async function exportAllShopRecords() {
-  const feedback = document.getElementById('close-shop-feedback');
+// account (see closeShopStep2Confirm), and from the Export / Backup card.
+// Deliberately one combined document instead of several separate exports:
+// back-to-back window.open() calls risk a popup blocker only allowing the
+// first, and one archive file is a more sensible thing to hand off to an
+// accountant/lawyer anyway. No date filter -- this is the shop's whole history,
+// which is the point.
+//
+// ─── 02/12: TRES ARREGLOS, pedidos por Fran ───
+//
+// 1 · NO se podía fallar en silencio, y fallaba. Las tres lecturas
+//     destructuraban sólo `data`: sin red, el documento salía diciendo «sin
+//     registros» y además HABILITABA el botón de cerrar la cuenta, que exige
+//     haber exportado. Un dueño podía cerrar el centro creyendo que se llevaba
+//     una copia que estaba vacía. Ahora basta que UNA lectura falle para que no
+//     haya documento, se diga por qué, y el botón siga cerrado (regla 10).
+//
+// 2 · «Todo el historial» era sólo el del local elegido. Waivers y salidas se
+//     filtraban por `currentLocationId`; las checklists no. Ahora es TODO el
+//     centro, y cada fila dice de qué local es.
+//
+// 3 · Le faltaban el equipo, los services y la caja. Un centro que se va se
+//     llevaba los waivers y las actas, pero no el registro de mantenimiento
+//     sellado, que es justo lo que pediría un seguro.
+//
+// Y todo se lee de a páginas (`leerTodasLasFilas`): la base devuelve como
+// máximo 1.000 filas por pedido, y sin paginar un centro grande se llevaría una
+// copia CORTADA sin ningún aviso — la misma enfermedad que el punto 1, más
+// difícil de ver.
+
+const FILAS_POR_PAGINA = 1000;
+
+// `armar` devuelve una consulta NUEVA cada vez (las consultas de supabase-js no
+// se reusan) y con un orden estable que termine en una columna única: sin eso,
+// dos páginas pueden repetir o saltear filas.
+async function leerTodasLasFilas(armar) {
+  const filas = [];
+  for (let desde = 0; ; desde += FILAS_POR_PAGINA) {
+    const { data, error } = await armar().range(desde, desde + FILAS_POR_PAGINA - 1);
+    if (error) return { filas: null, error };
+    const pagina = data || [];
+    for (const f of pagina) filas.push(f);
+    if (pagina.length < FILAS_POR_PAGINA) return { filas, error: null };
+  }
+}
+
+// Todo lo que lleva el documento. Devuelve `{ datos, error, tabla }`: si una
+// lectura falla, `error` y la tabla que falló, y `datos` en null.
+async function leerHistorialCompleto() {
+  const org = currentOrgId;
+  const lecturas = {
+    locales:  () => sb.from('locations').select('id, name').eq('org_id', org).order('id'),
+    waivers:  () => sb.from('waivers').select('*, participants(full_name)').eq('org_id', org).order('signed_at').order('id'),
+    actas:    () => sb.from('checklist_completions').select(COLUMNAS_DE_ACTA_LISTADO).eq('org_id', org).order('signed_at').order('id'),
+    // A propósito NO usa tripsVigentes(): este export es el historial
+    // completo del centro, así que las salidas archivadas tienen que estar.
+    // Archivar saca una salida del calendario, no del registro.
+    salidas:  () => consultaDeSalidas('id, trip_date, trip_time, trip_type, location_id, archived_at, boats(name), trip_groups(contact_name, participants(full_name, is_certified))')
+                      .eq('org_id', org).order('trip_date').order('id'),
+    botes:    () => sb.from('boats').select('id, name').eq('org_id', org).order('id'),
+    motores:  () => sb.from('engines').select('id, name, boat_id').eq('org_id', org).order('id'),
+    equipo:   () => sb.from('gear').select('*').eq('org_id', org).order('category').order('id'),
+    articulos:() => sb.from('gear_items').select('id, name, unit, track_sizes').eq('org_id', org).order('name').order('id'),
+    services: () => sb.from('maintenance_logs').select('*').eq('org_id', org).order('performed_date').order('id'),
+    cajas:    () => sb.from('cash_ups').select('*').eq('org_id', org).order('cash_up_date').order('id'),
+    gastos:   () => sb.from('cash_expenses').select('*').eq('org_id', org).order('expense_date').order('id'),
+    personal: () => sb.from('staff').select('id, full_name').eq('org_id', org).order('id'),
+  };
+  const nombres = Object.keys(lecturas);
+  const resultados = await Promise.all(nombres.map(n => leerTodasLasFilas(lecturas[n])));
+  const datos = {};
+  for (let i = 0; i < nombres.length; i++) {
+    if (resultados[i].error) return { datos: null, error: resultados[i].error, tabla: nombres[i] };
+    datos[nombres[i]] = resultados[i].filas;
+  }
+  // El stock por talle no tiene org_id: cuelga de los artículos del centro.
+  const ids = datos.articulos.map(a => a.id);
+  datos.stock = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const parte = ids.slice(i, i + 100);
+    const r = await leerTodasLasFilas(() => sb.from('gear_stock').select('*').in('gear_item_id', parte).order('id'));
+    if (r.error) return { datos: null, error: r.error, tabla: 'stock' };
+    for (const f of r.filas) datos.stock.push(f);
+  }
+  return { datos, error: null, tabla: null };
+}
+
+function mapaPorId(filas, campo) {
+  const m = {};
+  (filas || []).forEach(f => { m[f.id] = f[campo || 'name']; });
+  return m;
+}
+
+function fechaHoraParaExportar(v) {
+  return v ? new Date(v).toLocaleString(localeDeLaApp()) : '—';
+}
+
+function dineroParaExportar(v) {
+  const n = parseFloat(v);
+  return isNaN(n) ? '—' : n.toFixed(2);
+}
+
+async function exportAllShopRecords(idFeedback) {
+  const feedback = document.getElementById(idFeedback || 'close-shop-feedback');
   feedback.textContent = t('wv_preparing_export');
   feedback.className = 'save-feedback visible';
 
-  let waiversQuery = sb.from('waivers').select('*, participants(full_name)').eq('org_id', currentOrgId).order('signed_at');
-  if (currentLocationId) waiversQuery = waiversQuery.eq('location_id', currentLocationId);
-  const [{ data: waivers }, { data: completions }, { data: trips }] = await Promise.all([
-    waiversQuery,
-    sb.from('checklist_completions')
-      .select(COLUMNAS_DE_ACTA_LISTADO)
-      .eq('org_id', currentOrgId).order('signed_at'),
-    (() => {
-      // A propósito NO usa tripsVigentes(): este export es el historial
-      // completo del centro, así que las salidas archivadas tienen que estar.
-      // Archivar saca una salida del calendario, no del registro — y este
-      // archivo es exactamente el registro que se le entrega a un contador o
-      // a un abogado.
-      let q = consultaDeSalidas('id, trip_date, trip_time, trip_type, archived_at, boats(name), trip_groups(contact_name, participants(full_name, is_certified))')
-        .eq('org_id', currentOrgId).order('trip_date').order('trip_time');
-      if (currentLocationId) q = q.eq('location_id', currentLocationId);
-      return q;
-    })()
-  ]);
+  const { datos, error, tabla } = await leerHistorialCompleto();
+  if (error) {
+    console.error('[EXPORTAR] falló la lectura de', tabla, error);
+    feedback.textContent = t('exp_no_se_pudo_todo') + ' · ' + motivoDeFalloAlLeer(error);
+    feedback.className = 'save-feedback error visible';
+    return false;
+  }
 
-  const waiversHtml = (waivers || []).map(w => `
+  const local = mapaPorId(datos.locales);
+  const bote = mapaPorId(datos.botes);
+  const motor = mapaPorId(datos.motores);
+  const equipoPorId = mapaPorId(datos.equipo);
+  const articulo = mapaPorId(datos.articulos);
+  const persona = mapaPorId(datos.personal, 'full_name');
+  const vacio = `<p class="ex-empty">${t('wv_no_records_date')}</p>`;
+  const deLocal = (id) => id && local[id] ? `<span>${escapeHtml(local[id])}</span>` : '';
+
+  const waiversHtml = datos.waivers.map(w => `
     <div class="ex-entry">
       <strong>${escapeHtml(w.participants?.full_name || t('wv_unknown_guest'))}</strong>
       <span>${waiverTypeLabels[w.waiver_type] || escapeHtml(w.waiver_type)}</span>
-      <span>${w.signed_at ? new Date(w.signed_at).toLocaleString(localeDeLaApp()) : '—'}</span>
-      <span>Staff: ${escapeHtml(w.signed_by_name || '—')}</span>
+      <span>${fechaHoraParaExportar(w.signed_at)}</span>
+      <span>${escapeHtml(t('exp_staff'))}: ${escapeHtml(w.signed_by_name || '—')}</span>
+      ${deLocal(w.location_id)}
       ${w.document_id ? `<div class="ex-sub" style="font-family:ui-monospace,Menlo,Consolas,monospace;">${escapeHtml(w.document_id)}</div>` : ''}
-    </div>`).join('') || `<p class="ex-empty">${t('wv_no_records_date')}</p>`;
+    </div>`).join('') || vacio;
 
-  const checklistsHtml = (completions || []).map(r => {
+  const actasHtml = datos.actas.map(r => {
     const tripLabel = escapeHtml(tituloDeActa(r, { conFecha: true }));
-    const roleLabel = escapeHtml(rolDeActaSiAporta(r));
+    const rol = escapeHtml(rolDeActaSiAporta(r));
     return `
     <div class="ex-entry">
       <strong>${tripLabel}</strong>${r.boat_name ? ' · ' + escapeHtml(r.boat_name) : ''}
-      ${roleLabel ? `<span>${roleLabel}</span>` : ''}
+      ${rol ? `<span>${rol}</span>` : ''}
       <span>${r.completed_items}/${r.total_items} ✓</span>
-      <span>${r.signed_at ? new Date(r.signed_at).toLocaleString(localeDeLaApp()) : '—'} — ${escapeHtml(r.signed_by || '—')}</span>
+      <span>${fechaHoraParaExportar(r.signed_at)} — ${escapeHtml(r.signed_by || '—')}</span>
     </div>`;
-  }).join('') || `<p class="ex-empty">${t('wv_no_records_date')}</p>`;
+  }).join('') || vacio;
 
-  const tripsHtml = (trips || []).map(trip => {
-    const groups = trip.trip_groups || [];
-    const guestCount = groups.reduce((sum, g) => sum + (g.participants || []).length, 0);
-    const guestNames = groups.flatMap(g => (g.participants || []).map(p => p.full_name)).filter(Boolean).join(', ');
+  const salidasHtml = datos.salidas.map(trip => {
+    const grupos = trip.trip_groups || [];
+    const cantidad = grupos.reduce((s, g) => s + (g.participants || []).length, 0);
+    const nombres = grupos.flatMap(g => (g.participants || []).map(p => p.full_name)).filter(Boolean).join(', ');
     return `
     <div class="ex-entry">
-      <strong>${trip.trip_date || ''} ${trip.trip_time ? trip.trip_time.slice(0, 5) : ''} — ${escapeHtml(trTypeName(trip.trip_type) || 'Trip')}</strong>
+      <strong>${trip.trip_date || ''} ${trip.trip_time ? trip.trip_time.slice(0, 5) : ''} — ${escapeHtml(trTypeName(trip.trip_type) || t('cal_trip_fallback'))}</strong>
       <span>${escapeHtml(trip.boats?.name || t('cal_no_boat'))}</span>
-      <span>${textoConCantidad('exp_count_guests', guestCount)}</span>
-      ${guestNames ? `<div class="ex-sub">${escapeHtml(guestNames)}</div>` : ''}
+      ${deLocal(trip.location_id)}
+      <span>${textoConCantidad('exp_count_guests', cantidad)}</span>
+      ${nombres ? `<div class="ex-sub">${escapeHtml(nombres)}</div>` : ''}
     </div>`;
-  }).join('') || `<p class="ex-empty">${t('wv_no_records_date')}</p>`;
+  }).join('') || vacio;
+
+  const equipoHtml = datos.equipo.map(g => `
+    <div class="ex-entry">
+      <strong>${escapeHtml(g.name || '—')}</strong>
+      <span>${escapeHtml(g.category || '')}${g.size || g.size_label ? ' · ' + escapeHtml(g.size || g.size_label) : ''}</span>
+      ${g.serial_number ? `<span>${escapeHtml(t('exp_serie'))}: ${escapeHtml(g.serial_number)}</span>` : ''}
+      <span>${escapeHtml(g.status || '')}</span>
+      <span>${escapeHtml(t('exp_ultimo_service'))}: ${escapeHtml(g.last_service_date || '—')} · ${escapeHtml(t('exp_proximo_service'))}: ${escapeHtml(g.next_service_date || '—')}</span>
+      ${deLocal(g.location_id)}
+    </div>`).join('') || vacio;
+
+  const stockHtml = datos.stock.map(s => `
+    <div class="ex-entry">
+      <strong>${escapeHtml(articulo[s.gear_item_id] || '—')}</strong>
+      ${s.size_label ? `<span>${escapeHtml(s.size_label)}</span>` : ''}
+      <span>${escapeHtml(t('exp_disponibles'))}: ${s.available_count ?? 0}</span>
+      <span>${escapeHtml(t('exp_en_reparacion'))}: ${s.repair_count ?? 0}</span>
+      ${deLocal(s.location_id)}
+    </div>`).join('') || vacio;
+
+  const servicesHtml = datos.services.map(l => {
+    const de = [l.boat_id && bote[l.boat_id], l.engine_id && motor[l.engine_id], l.gear_id && equipoPorId[l.gear_id]].filter(Boolean).join(' · ');
+    return `
+    <div class="ex-entry">
+      <strong>${escapeHtml(l.performed_date || '—')} — ${escapeHtml(l.title || l.log_type || '')}</strong>
+      ${de ? `<span>${escapeHtml(de)}</span>` : ''}
+      <span>${escapeHtml(t('exp_hecho_por'))}: ${escapeHtml(l.performed_by || '—')}</span>
+      ${l.cost != null ? `<span>${escapeHtml(l.currency || '')} ${dineroParaExportar(l.cost)}</span>` : ''}
+      ${l.next_due_date ? `<span>${escapeHtml(t('exp_proximo_service'))}: ${escapeHtml(l.next_due_date)}</span>` : ''}
+      ${l.description ? `<div class="ex-sub">${escapeHtml(l.description)}</div>` : ''}
+      ${l.parts_used ? `<div class="ex-sub">${escapeHtml(t('exp_repuestos'))}: ${escapeHtml(l.parts_used)}</div>` : ''}
+      ${l.sealed_at ? `<div class="ex-sub" style="font-family:ui-monospace,Menlo,Consolas,monospace;">${escapeHtml(t('exp_sellado'))} ${fechaHoraParaExportar(l.sealed_at)} · ${escapeHtml(l.document_id || '')} · ${escapeHtml(l.content_hash || '')}</div>` : ''}
+    </div>`;
+  }).join('') || vacio;
+
+  const cajasHtml = datos.cajas.map(c => `
+    <div class="ex-entry">
+      <strong>${escapeHtml(c.cash_up_date || '—')}</strong>
+      ${deLocal(c.location_id)}
+      <span>${escapeHtml(t('exp_efectivo'))}: ${dineroParaExportar(c.total_cash)}</span>
+      <span>${escapeHtml(t('exp_tarjeta'))}: ${dineroParaExportar(c.total_card)}</span>
+      <span>${escapeHtml(t('exp_transferencia'))}: ${dineroParaExportar(c.total_transfer)}</span>
+      <span>${escapeHtml(t('exp_pendiente'))}: ${dineroParaExportar(c.total_pending)}</span>
+      <span>${escapeHtml(t('exp_contado'))}: ${dineroParaExportar(c.counted_cash)}</span>
+      <span>${escapeHtml(t('exp_cerrado_por'))}: ${escapeHtml(persona[c.closed_by] || '—')} · ${fechaHoraParaExportar(c.closed_at)}</span>
+      ${c.notes ? `<div class="ex-sub">${escapeHtml(c.notes)}</div>` : ''}
+    </div>`).join('') || vacio;
+
+  const gastosHtml = datos.gastos.map(g => `
+    <div class="ex-entry">
+      <strong>${escapeHtml(g.expense_date || '—')}</strong>
+      <span>${dineroParaExportar(g.amount)}</span>
+      <span>${escapeHtml(g.description || '')}</span>
+      <span>${escapeHtml(g.logged_by || '')}</span>
+      ${deLocal(g.location_id)}
+    </div>`).join('') || vacio;
 
   const orgNameEl = document.getElementById('org-name');
   const shopName = escapeHtml((orgNameEl && orgNameEl.value) || 'Shop');
-  const generatedAt = new Date().toLocaleString(localeDeLaApp());
+  const resumen = [
+    textoConCantidad('exp_count_waivers', datos.waivers.length),
+    textoConCantidad('exp_count_actas', datos.actas.length),
+    textoConCantidad('exp_count_trips', datos.salidas.length),
+    textoConCantidad('exp_count_services', datos.services.length),
+    textoConCantidad('exp_count_cajas', datos.cajas.length),
+  ].map(escapeHtml).join(' · ');
 
   const html = `<!DOCTYPE html>
 <html><head><title>${shopName} — ${t('exp_title_full')}</title>
@@ -16091,6 +16312,7 @@ async function exportAllShopRecords() {
   body { font-family: -apple-system, Arial, sans-serif; padding: 30px; color: #1a2b3c; }
   h1 { font-size: 22px; margin-bottom: 2px; }
   h2 { font-size: 16px; margin: 28px 0 8px; border-top: 2px solid #1a2b3c; padding-top: 14px; }
+  h3 { font-size: 13px; margin: 16px 0 4px; color: #444; }
   .meta { color: #666; font-size: 13px; margin-bottom: 10px; }
   .ex-entry { border-bottom: 1px solid #ddd; padding: 8px 0; font-size: 12px; display:flex; gap:12px; flex-wrap:wrap; align-items:baseline; page-break-inside: avoid; }
   .ex-sub { flex-basis: 100%; color: #555; }
@@ -16098,28 +16320,291 @@ async function exportAllShopRecords() {
   @media print { body { padding: 10px; } h2 { page-break-before: always; } h2:first-of-type { page-break-before: avoid; } }
 </style>
 </head><body>
-  <h1>${shopName} — Full Data Export</h1>
-  <div class="meta">Generated ${generatedAt} · ${(waivers || []).length} waivers · ${(completions || []).length} checklist sign-offs · ${(trips || []).length} trips</div>
-  <h2>Waivers</h2>
+  <h1>${shopName} — ${t('exp_title_full')}</h1>
+  <div class="meta">${escapeHtml(t('exp_generado'))} ${escapeHtml(new Date().toLocaleString(localeDeLaApp()))} · ${resumen}</div>
+  <h2>${t('exp_sec_waivers')}</h2>
   ${waiversHtml}
-  <h2>Checklists</h2>
-  ${checklistsHtml}
+  <h2>${t('exp_sec_checklists')}</h2>
+  ${actasHtml}
   <h2>${t('exp_title_trips')}</h2>
-  ${tripsHtml}
+  ${salidasHtml}
+  <h2>${t('exp_sec_equipo')}</h2>
+  ${equipoHtml}
+  <h3>${t('exp_sec_stock')}</h3>
+  ${stockHtml}
+  <h2>${t('exp_sec_services')}</h2>
+  ${servicesHtml}
+  <h2>${t('exp_sec_cajas')}</h2>
+  ${cajasHtml}
+  <h3>${t('exp_sec_gastos')}</h3>
+  ${gastosHtml}
 </body></html>`;
 
   const noSePudo = abrirParaImprimir(html);
   if (noSePudo) {
     feedback.textContent = motivoDeNoPoderImprimir(noSePudo);
     feedback.className = 'save-feedback error visible';
-    return;
+    return false;
   }
 
   feedback.textContent = t('close_shop_export_done');
   feedback.className = 'save-feedback visible';
+  marcarExportacionHecha();
+  return true;
+}
+
+// El paso 2 de cerrar la cuenta exige haber exportado. Se marca SÓLO cuando una
+// exportación salió entera: el documento o el archivo de datos.
+function marcarExportacionHecha() {
   window._closeShopExported = true;
-  const confirmBtn = document.getElementById('btn-close-shop-confirm');
-  if (confirmBtn) confirmBtn.disabled = false;
+  const input = document.getElementById('close-shop-confirm-input');
+  if (input) input.dispatchEvent(new Event('input'));
+}
+
+// ─── El archivo de datos: para llevarse todo a otro sistema ───
+//
+// Pedido por Fran el 02/12. El documento de arriba es para que lo LEA una
+// persona (un contador, un abogado); esto es para que lo lea OTRO PROGRAMA. Un
+// solo ZIP con:
+//   · una planilla CSV por tabla, que abre Excel o Google Sheets y que importa
+//     cualquier sistema;
+//   · `datos.json` con todo junto, para quien lo quiera procesar;
+//   · `LEEME.txt`, que dice qué es cada archivo.
+//
+// El ZIP lo arma la app sola (`armarZip`), sin librerías de afuera: ningún
+// script del arranque puede venir de otro origen, y éste no lo necesita.
+// Se guarda sin comprimir: es más simple, y lo que importa es que se pueda abrir
+// en cualquier lado, no que pese menos.
+//
+// SÓLO dueño o encargado: lleva TODO, incluidos los datos de los huéspedes y las
+// firmas de los waivers. Y SÓLO en la web: la app instalada no puede bajar
+// archivos (pendiente A6).
+//
+// Lo que NO va, a propósito: las invitaciones y los enlaces de firma a
+// distancia, porque llevan llaves de acceso que no tienen que salir del sistema.
+const TABLAS_DEL_ARCHIVO_DE_DATOS = [
+  'locations', 'boats', 'engines', 'compressors', 'staff', 'staff_availability',
+  'staff_banked_days_log', 'staff_daily_location', 'day_off_requests',
+  'trip_types', 'org_operation_categories',
+  'waivers', 'waiver_templates', 'waiver_revisions', 'waiver_medical_events',
+  'checklist_templates', 'checklist_completions', 'checklist_progress', 'custom_checklists',
+  'gear', 'gear_categories', 'gear_items',
+  'gear_inspection_checklist_items', 'gear_inspection_completions',
+  'maintenance_logs', 'tasks', 'task_lists',
+  'payments', 'cash_ups', 'cash_expenses', 'sales', 'guest_tabs',
+];
+// Las dos sin columna `id`: se ordenan por otra cosa para poder paginar.
+// (`staff_locations` se lee aparte, colgada del personal.)
+const ORDEN_SIN_ID = { org_operation_categories: 'category' };
+
+function puedeDescargarArchivoDeDatos() {
+  return ['owner', 'manager'].includes(currentUserRole) && !isNativeAppShell();
+}
+
+async function leerArchivoDeDatos() {
+  const org = currentOrgId;
+  const tablas = {};
+  const r0 = await leerTodasLasFilas(() => sb.from('organizations').select('*').eq('id', org).order('id'));
+  if (r0.error) return { tablas: null, error: r0.error, tabla: 'organizations' };
+  tablas.organizations = r0.filas;
+
+  const lecturas = await Promise.all(TABLAS_DEL_ARCHIVO_DE_DATOS.map(n =>
+    leerTodasLasFilas(() => sb.from(n).select('*').eq('org_id', org).order(ORDEN_SIN_ID[n] || 'id'))));
+  for (let i = 0; i < TABLAS_DEL_ARCHIVO_DE_DATOS.length; i++) {
+    if (lecturas[i].error) return { tablas: null, error: lecturas[i].error, tabla: TABLAS_DEL_ARCHIVO_DE_DATOS[i] };
+    tablas[TABLAS_DEL_ARCHIVO_DE_DATOS[i]] = lecturas[i].filas;
+  }
+
+  // Las salidas traen colgados sus grupos, huéspedes y tripulación, que no
+  // tienen org_id propio. Se separan en su propia planilla cada uno.
+  // Por consultaDeSalidas() como todo lo que lee salidas, y con las archivadas
+  // incluidas: un archivo para irse a otro sistema lleva el registro entero.
+  const rs = await leerTodasLasFilas(() => consultaDeSalidas('*, trip_groups(*), participants(*), trip_crew(*)')
+    .eq('org_id', org).order('id'));
+  if (rs.error) return { tablas: null, error: rs.error, tabla: 'trips' };
+  tablas.trips = []; tablas.trip_groups = []; tablas.participants = []; tablas.trip_crew = [];
+  for (const tr of rs.filas) {
+    const { trip_groups, participants, trip_crew, ...salida } = tr;
+    tablas.trips.push(salida);
+    (trip_groups || []).forEach(x => tablas.trip_groups.push(x));
+    (participants || []).forEach(x => tablas.participants.push(x));
+    (trip_crew || []).forEach(x => tablas.trip_crew.push(x));
+  }
+
+  // Lo que cuelga de otra tabla sin org_id propio: se lee por los ids de su
+  // tabla madre. EN ORDEN, porque una puede colgar de otra de esta misma lista
+  // (los tildes de una tarea cuelgan de los ítems de la tarea).
+  //
+  // La lista salió de preguntarle a la base qué tablas quedaban afuera (02/12),
+  // no de memoria: la primera versión dejaba afuera los ítems de las checklists
+  // que cada centro edita, que es de lo más valioso que tiene. Afuera quedan,
+  // a propósito, las semillas y definiciones globales (no son del centro) y las
+  // invitaciones y enlaces de firma (llevan llaves).
+  const colgadas = [
+    // [tabla, columna que la cuelga, tabla madre, orden único para paginar]
+    ['checklist_template_items', 'template_id', 'checklist_templates', ['id']],
+    ['gear_stock', 'gear_item_id', 'gear_items', ['id']],
+    // Sin org_id propio, y así lo dijo la base el 02/12 al probarlo de verdad:
+    // estaba en la lista de arriba y el archivo entero fallaba.
+    ['gear_stock_moves', 'gear_item_id', 'gear_items', ['id']],
+    ['gear_item_sizes', 'gear_item_id', 'gear_items', ['id']],
+    ['engine_hour_logs', 'engine_id', 'engines', ['id']],
+    ['compressor_fill_logs', 'compressor_id', 'compressors', ['id']],
+    ['trip_type_gear_fields', 'trip_type_id', 'trip_types', ['id']],
+    ['sale_lines', 'sale_id', 'sales', ['id']],
+    ['task_list_items', 'task_list_id', 'task_lists', ['id']],
+    ['task_list_assignees', 'task_list_id', 'task_lists', ['id']],
+    ['task_item_completions', 'task_list_item_id', 'task_list_items', ['id']],
+    ['staff_locations', 'staff_id', 'staff', ['staff_id', 'location_id']],
+  ];
+  for (const [nombre, campo, madre, orden] of colgadas) {
+    tablas[nombre] = [];
+    const ids = (tablas[madre] || []).map(p => p.id);
+    for (let i = 0; i < ids.length; i += 100) {
+      const parte = ids.slice(i, i + 100);
+      const r = await leerTodasLasFilas(() => orden.reduce((q, c) => q.order(c), sb.from(nombre).select('*').in(campo, parte)));
+      if (r.error) return { tablas: null, error: r.error, tabla: nombre };
+      r.filas.forEach(f => tablas[nombre].push(f));
+    }
+  }
+  return { tablas, error: null, tabla: null };
+}
+
+// Una celda de CSV. Dos cuidados:
+//  · lo que tiene coma, comillas o saltos de línea va entre comillas;
+//  · un TEXTO que empieza con = + - @ se abre en Excel como una FÓRMULA, y un
+//    huésped escribe su propio nombre al firmar un waiver a distancia: «=HYPERLINK(…)»
+//    se ejecutaría en la computadora del dueño. Se le antepone un apóstrofo, que
+//    es lo que recomienda OWASP. Los NÚMEROS no se tocan: un -5 es un -5.
+function celdaCsv(v) {
+  if (v === null || v === undefined) return '';
+  let s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function aCsv(filas) {
+  const columnas = [];
+  (filas || []).forEach(f => Object.keys(f).forEach(k => { if (!columnas.includes(k)) columnas.push(k); }));
+  if (!columnas.length) return '';
+  const lineas = [columnas.map(celdaCsv).join(',')];
+  filas.forEach(f => lineas.push(columnas.map(c => celdaCsv(f[c])).join(',')));
+  // El BOM es para que Excel lea los acentos: sin él, «Cancún» sale «CancÃºn».
+  return '﻿' + lineas.join('\r\n') + '\r\n';
+}
+
+// ─── Un ZIP sin comprimir, escrito a mano ───
+// El formato es público (APPNOTE de PKWARE) y, sin compresión, son tres
+// estructuras: un encabezado por archivo, un directorio al final y un cierre.
+// Los nombres van marcados como UTF-8 (bit 11) para que «LEEME» con tilde o un
+// nombre de centro con acentos no se rompa.
+const TABLA_CRC32 = (() => {
+  const tabla = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    tabla[n] = c >>> 0;
+  }
+  return tabla;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = TABLA_CRC32[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function armarZip(archivos, fecha) {
+  const enc = new TextEncoder();
+  const d = fecha || new Date();
+  const hora = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+  const dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const partes = [], centrales = [];
+  let desplazamiento = 0;
+  for (const { nombre, texto } of archivos) {
+    const nom = enc.encode(nombre), dato = enc.encode(texto), crc = crc32(dato);
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true);
+    loc.setUint16(8, 0, true); loc.setUint16(10, hora, true); loc.setUint16(12, dia, true);
+    loc.setUint32(14, crc, true); loc.setUint32(18, dato.length, true); loc.setUint32(22, dato.length, true);
+    loc.setUint16(26, nom.length, true); loc.setUint16(28, 0, true);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true); cen.setUint16(12, hora, true);
+    cen.setUint16(14, dia, true); cen.setUint32(16, crc, true); cen.setUint32(20, dato.length, true);
+    cen.setUint32(24, dato.length, true); cen.setUint16(28, nom.length, true);
+    cen.setUint32(42, desplazamiento, true);
+    partes.push(new Uint8Array(loc.buffer), nom, dato);
+    centrales.push(new Uint8Array(cen.buffer), nom);
+    desplazamiento += 30 + nom.length + dato.length;
+  }
+  const tamCentral = centrales.reduce((s, p) => s + p.length, 0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true);
+  fin.setUint16(8, archivos.length, true); fin.setUint16(10, archivos.length, true);
+  fin.setUint32(12, tamCentral, true); fin.setUint32(16, desplazamiento, true);
+  const todo = [...partes, ...centrales, new Uint8Array(fin.buffer)];
+  const salida = new Uint8Array(todo.reduce((s, p) => s + p.length, 0));
+  let o = 0;
+  for (const p of todo) { salida.set(p, o); o += p.length; }
+  return salida;
+}
+
+function textoLeeme(tablas, nombreCentro) {
+  const lineas = [
+    t('exp_datos_leeme_titulo').replace('{centro}', nombreCentro),
+    t('exp_generado') + ' ' + new Date().toISOString(),
+    '',
+    t('exp_datos_leeme_cuerpo'),
+    '',
+  ];
+  Object.keys(tablas).sort().forEach(n => lineas.push(`${n}.csv — ${textoConCantidad('exp_count_filas', tablas[n].length)}`));
+  return lineas.join('\r\n') + '\r\n';
+}
+
+async function descargarArchivoDeDatos(idFeedback) {
+  const feedback = document.getElementById(idFeedback);
+  if (!puedeDescargarArchivoDeDatos()) {
+    feedback.textContent = t(isNativeAppShell() ? 'exp_solo_desde_la_web' : 'exp_datos_solo_duenio');
+    feedback.className = 'save-feedback error visible';
+    return false;
+  }
+  feedback.textContent = t('exp_datos_preparando');
+  feedback.className = 'save-feedback visible';
+
+  const { tablas, error, tabla } = await leerArchivoDeDatos();
+  if (error) {
+    console.error('[EXPORTAR] falló la lectura de', tabla, error);
+    feedback.textContent = t('exp_no_se_pudo_todo') + ' · ' + motivoDeFalloAlLeer(error);
+    feedback.className = 'save-feedback error visible';
+    return false;
+  }
+
+  const orgNameEl = document.getElementById('org-name');
+  const centro = (orgNameEl && orgNameEl.value) || 'Seven Seas';
+  const archivos = [{ nombre: 'LEEME.txt', texto: textoLeeme(tablas, centro) },
+                    { nombre: 'datos.json', texto: JSON.stringify(tablas, null, 2) }];
+  Object.keys(tablas).sort().forEach(n => archivos.push({ nombre: n + '.csv', texto: aCsv(tablas[n]) }));
+  const zip = armarZip(archivos);
+
+  try {
+    const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    const a = document.createElement('a');
+    const seguro = centro.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'centro';
+    a.href = url; a.download = `seven-seas-datos-${seguro}-${fechaLocal()}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    console.error('[EXPORTAR] no se pudo bajar el archivo', e);
+    feedback.textContent = t('exp_no_se_pudo_todo');
+    feedback.className = 'save-feedback error visible';
+    return false;
+  }
+
+  feedback.textContent = t('exp_datos_listo');
+  feedback.className = 'save-feedback visible';
+  marcarExportacionHecha();
+  return true;
 }
 
 // ─── TRIP CREW ───
