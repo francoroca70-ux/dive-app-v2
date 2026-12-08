@@ -1,90 +1,61 @@
 // Supabase Edge Function: send-waiver-reminder
-// Sends a targeted "you're still missing a waiver" reminder email for one
-// guest inside a booking group. Seven Seas' booking model has one
-// contact_email per group (not per participant), so this still goes to the
-// group's contact email — it just names the specific guest who's still
-// missing something, so staff can nudge one person without re-sending the
-// whole group's booking confirmation. Called from index.html's
-// remindWaiverGuest() via sb.functions.invoke('send-waiver-reminder', { body: {...} }).
+// Le manda al contacto de un grupo de reserva un recordatorio de que UN huésped
+// todavía no firmó su waiver, con el link para firmar a distancia. Lo llama
+// remindWaiverGuest() en index.html con { groupId, participantId } y nada más.
 //
-// Required secret (same one already used by send-booking-confirmation):
-//   RESEND_API_KEY
-// Optional secret:
-//   RESEND_FROM_EMAIL — defaults to onboarding@resend.dev until a verified
-//   sending domain is set up.
+// 08/12: reescrita. Lo desplegado con este nombre era la PLANTILLA DE EJEMPLO de
+// Supabase («Hello …»), así que el botón nunca mandó nada; y la versión del repo
+// aceptaba destinatario, nombres y link del navegador, sin verificar quién
+// llamaba. Ahora busca todo en la base y exige que quien llama sea del centro.
+// El porqué completo, en ../_shared/correo.ts.
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "onboarding@resend.dev";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { esc, json, corsHeaders, servicio, quienLlama, grupoDelCentro, linkDeFirmaDelGrupo, mandarMail }
+  from "../_shared/correo.ts";
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    if (!RESEND_API_KEY) {
-      return new Response(JSON.stringify({ error: "RESEND_API_KEY secret is not set" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    const sb = servicio();
+    const caller = await quienLlama(req, sb);
+    if (caller instanceof Response) return caller;
 
-    const body = await req.json();
-    const { to, guestName, groupContactName, orgName, waiverLink } = body || {};
+    const { groupId, participantId } = await req.json().catch(() => ({}));
+    const r = await grupoDelCentro(sb, groupId, caller.orgId);
+    if (r.error) return r.error;
+    const { grupo, salida } = r;
+    if (!grupo.contact_email) return json({ error: "no_contact_email" }, 422);
 
-    if (!to || !waiverLink) {
-      return new Response(JSON.stringify({ error: "Missing recipient email or waiver link" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // El huésped tiene que ser de ESE grupo: si no, se podría usar el nombre de
+    // cualquier huésped del centro en el mail de otro grupo.
+    const { data: huesped } = await sb.from("participants")
+      .select("full_name, group_id").eq("id", participantId || "").maybeSingle();
+    if (!huesped || huesped.group_id !== grupo.id) return json({ error: "participant_not_in_group" }, 403);
+
+    const link = await linkDeFirmaDelGrupo(sb, { id: grupo.id, orgId: caller.orgId, fechaSalida: salida.trip_date });
+    if (!link) return json({ error: "signing_link_failed" }, 500);
+
+    const { data: org } = await sb.from("organizations").select("name, email").eq("id", caller.orgId).maybeSingle();
+    const centro = org?.name || "Your dive operator";
 
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;">
-        <h2 style="color:#1a6b8a;">Waiver reminder${orgName ? " — " + orgName : ""}</h2>
-        <p>Hi ${groupContactName || "there"},</p>
-        <p><strong>${guestName || "One guest"}</strong> in your booking still needs to sign a waiver before the trip.</p>
+        <h2 style="color:#1a6b8a;">Waiver reminder — ${esc(centro)}</h2>
+        <p>Hi ${esc(grupo.contact_name || "there")},</p>
+        <p><strong>${esc(huesped.full_name || "One guest")}</strong> in your booking still needs to sign a waiver before the trip.</p>
         <p style="margin:16px 0;">
-          <a href="${waiverLink}" style="background:#1a6b8a;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Sign now</a>
+          <a href="${esc(link)}" style="background:#1a6b8a;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Sign now</a>
         </p>
-        <p style="color:#888;font-size:0.85em;">If the button doesn't work, copy and paste this link into your browser:<br>${waiverLink}</p>
-      </div>
-    `;
+        <p style="color:#888;font-size:0.85em;">If the button doesn't work, copy and paste this link into your browser:<br>${esc(link)}</p>
+      </div>`;
 
-    const resendRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: `${orgName || "Bookings"} <${FROM_EMAIL}>`,
-        to: [to],
-        subject: `Reminder — please sign ${guestName ? guestName + "'s" : "your"} waiver`,
-        html,
-      }),
-    });
-
-    const resendData = await resendRes.json();
-    if (!resendRes.ok) {
-      return new Response(JSON.stringify({ error: resendData }), {
-        status: 502,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, id: resendData.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return await mandarMail({
+      para: grupo.contact_email,
+      asunto: `Reminder — please sign ${huesped.full_name ? huesped.full_name + "'s" : "your"} waiver`,
+      html,
+      deParte: centro,
+      responderA: org?.email || null,
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: (err as Error).message }, 500);
   }
 });

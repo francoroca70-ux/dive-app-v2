@@ -1,53 +1,49 @@
 // Supabase Edge Function: send-staff-invite
-// Sends a branded "you've been invited" email via Resend when an owner/manager invites
-// a new crew member from Settings -> Crew. Called from index.html via
-// sb.functions.invoke('send-staff-invite', { body: {...} }).
+// Manda el mail de invitación a una persona de la tripulación. La llama
+// index.html al invitar desde Configuración → Tripulación, con { inviteId } y
+// nada más: la invitación ya está guardada en `invites`.
 //
-// Required secret (same one already set up for send-booking-confirmation):
-//   RESEND_API_KEY        - your Resend API key
-// Optional secret:
-//   RESEND_FROM_EMAIL     - defaults to onboarding@resend.dev (Resend's test sender,
-//                            which only delivers to your own verified Resend account
-//                            email until you verify your own domain).
+// 08/12: reescrita para que reciba sólo el id. Antes aceptaba destinatario,
+// nombre, rol y link del navegador sin verificar quién llamaba, así que se podía
+// usar para mandar, desde nuestro remitente, un mail «te invitaron» con un link a
+// cualquier lado. Ahora busca la invitación en la base, exige que quien llama sea
+// del mismo centro y que sea dueño, encargado o quien la creó, y arma el link
+// con el dominio público. Lo desplegado era además la versión del 18/07: el
+// rediseño del 05/08 nunca se había subido. El porqué completo, en
+// ../_shared/correo.ts.
 
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "onboarding@resend.dev";
+import { esc, json, corsHeaders, servicio, quienLlama, mandarMail, APP_PUBLICA, ORIGEN_DE_IMAGENES }
+  from "../_shared/correo.ts";
 
-// Public base URL the logo images are served from (the live Render deployment --
-// email clients fetch images over plain HTTP, so this can't point at a local path).
-const APP_ORIGIN = "https://dive-app-v2.onrender.com";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const PUEDEN_INVITAR = ["owner", "manager"];
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    if (!RESEND_API_KEY) {
-      return new Response(JSON.stringify({ error: "RESEND_API_KEY secret is not set" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const sb = servicio();
+    const caller = await quienLlama(req, sb);
+    if (caller instanceof Response) return caller;
+
+    const { inviteId } = await req.json().catch(() => ({}));
+    if (!inviteId) return json({ error: "missing_invite" }, 400);
+    const { data: inv, error } = await sb.from("invites")
+      .select("id, org_id, email, role, custom_role_name, full_name, token, created_by")
+      .eq("id", inviteId).maybeSingle();
+    if (error) return json({ error: "invite_lookup_failed" }, 500);
+    if (!inv) return json({ error: "invite_not_found" }, 404);
+    if (inv.org_id !== caller.orgId) return json({ error: "not_your_org" }, 403);
+    if (!PUEDEN_INVITAR.includes(caller.role) && inv.created_by !== caller.userId) {
+      return json({ error: "not_allowed" }, 403);
     }
+    if (!inv.email || !inv.token) return json({ error: "invite_incomplete" }, 422);
 
-    const body = await req.json();
-    const { to, fullName, orgName, role, inviteUrl } = body || {};
-
-    if (!to || !inviteUrl) {
-      return new Response(JSON.stringify({ error: "Missing recipient email or invite link" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const roleLabel = (role || "crew").toString().replace(/_/g, " ")
-      .replace(/\b\w/g, (c: string) => c.toUpperCase());
-    const orgLabel = orgName || "Seven Seas";
+    const { data: org } = await sb.from("organizations").select("name").eq("id", caller.orgId).maybeSingle();
+    const centro = org?.name || "Seven Seas";
+    const orgLabel = esc(centro);
+    const fullName = inv.full_name || "";
+    const roleLabel = esc(inv.custom_role_name || String(inv.role || "crew").replace(/_/g, " ")
+      .replace(/\b\w/g, (c: string) => c.toUpperCase()));
+    const inviteUrl = esc(`${APP_PUBLICA}?invite=${encodeURIComponent(inv.token)}`);
 
     const html = `
 <!DOCTYPE html>
@@ -59,15 +55,15 @@ Deno.serve(async (req: Request) => {
         <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
           <tr>
             <td align="center" style="background:#0a1628;padding:32px 24px;">
-              <img src="${APP_ORIGIN}/assets/icons/icon-192.png" width="52" height="52" alt="Seven Seas" style="display:block;margin:0 auto 14px;border-radius:12px;">
-              <img src="${APP_ORIGIN}/assets/logo-wordmark-white.png" width="150" alt="Seven Seas" style="display:block;margin:0 auto;">
+              <img src="${ORIGEN_DE_IMAGENES}/assets/icons/icon-192.png" width="52" height="52" alt="Seven Seas" style="display:block;margin:0 auto 14px;border-radius:12px;">
+              <img src="${ORIGEN_DE_IMAGENES}/assets/logo-wordmark-white.png" width="150" alt="Seven Seas" style="display:block;margin:0 auto;">
             </td>
           </tr>
           <tr>
             <td style="padding:36px 32px 8px;">
               <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#4fc3f7;">Crew Invitation</p>
               <h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;color:#0a1628;">You're invited to join ${orgLabel}</h1>
-              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1a2a3a;">Hi ${fullName || "there"},</p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#1a2a3a;">Hi ${esc(fullName || "there")},</p>
               <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#1a2a3a;">
                 ${orgLabel} added you as <strong>${roleLabel}</strong> on Seven Seas — the app the team uses to run day-to-day operations: trip schedules, checklists, digital waivers, and gear tracking, all in one place, even without wifi at the dock.
               </p>
@@ -112,35 +108,13 @@ Deno.serve(async (req: Request) => {
 </html>
     `;
 
-    const resendRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: `${orgLabel} <${FROM_EMAIL}>`,
-        to: [to],
-        subject: `You're invited to join ${orgLabel}`,
-        html,
-      }),
-    });
-
-    const resendData = await resendRes.json();
-    if (!resendRes.ok) {
-      return new Response(JSON.stringify({ error: resendData }), {
-        status: 502,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true, id: resendData.id }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    return await mandarMail({
+      para: inv.email,
+      asunto: `You're invited to join ${centro}`,
+      html,
+      deParte: centro,
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return json({ error: (err as Error).message }, 500);
   }
 });
