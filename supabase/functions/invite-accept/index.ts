@@ -115,6 +115,25 @@ Deno.serve(async (req: Request) => {
       const { userId, fullName } = body || {};
       if (!userId) return json({ error: "Missing userId" }, 400);
 
+      // 09/12: la cuenta que se vincula tiene que ser la del mail INVITADO.
+      // Antes bastaba tener el link para pegarle cualquier cuenta, y junto con
+      // que cualquiera del personal podía crear invitaciones, un tripulante se
+      // podía hacer encargado con un segundo mail. No se exige sesión porque
+      // el proyecto pide confirmar el mail: quien recién se registra todavía
+      // no tiene sesión en este momento (medido el 09/12: sólo 1 de 50
+      // cuentas quedó confirmada al crearse). Lo que sí se puede medir es de quién
+      // es la cuenta, con la clave de servicio.
+      // Un mail distinto devuelve el mismo código que una cuenta inexistente:
+      // el flujo legítimo nunca llega acá (la app se registra con el mail de
+      // la invitación), y así las apps ya instaladas muestran un texto
+      // traducido en vez de un código crudo.
+      const { data: cuenta, error: errCuenta } = await sb.auth.admin.getUserById(userId);
+      if (errCuenta || !cuenta?.user) return json({ error: "invalid_user_link" }, 400);
+      const mailDeLaCuenta = String(cuenta.user.email || "").trim().toLowerCase();
+      if (!mailDeLaCuenta || mailDeLaCuenta !== String(invite.email || "").trim().toLowerCase()) {
+        return json({ error: "invalid_user_link" }, 403);
+      }
+
       const { data: existingStaff } = await sb
         .from("staff")
         .select("id")
