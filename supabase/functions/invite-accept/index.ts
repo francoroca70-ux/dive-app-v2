@@ -67,6 +67,10 @@ Deno.serve(async (req: Request) => {
         .select("id")
         .eq("email", email)
         .or("accepted.eq.false,accepted.is.null")
+        // Una invitación vencida no cuenta como pendiente: mandar a alguien a
+        // buscar en su casilla un link que ya no abre es peor que dejarlo
+        // registrarse (09/12).
+        .gt("expires_at", new Date().toISOString())
         .limit(1)
         .maybeSingle();
       return json({ hasPending: !!pending });
@@ -86,12 +90,21 @@ Deno.serve(async (req: Request) => {
     // which looks exactly like "this invite is invalid" for every invite.
     const { data: invite } = await sb
       .from("invites")
-      .select("id, org_id, email, role, custom_role_name, full_name, location_id, accepted")
+      .select("id, org_id, email, role, custom_role_name, full_name, location_id, accepted, expires_at")
       .eq("token", token)
       .or("accepted.eq.false,accepted.is.null")
       .maybeSingle();
 
     if (!invite) return json({ valid: false, error: "not_found" });
+
+    // Vencida (09/12): `expires_at` existía desde el principio (7 días por
+    // defecto en la base) y nadie lo miraba, así que un link de invitación
+    // servía para siempre. Se corta acá, antes de status y de accept. Medido
+    // antes de elegir: de 15 aceptadas, 14 lo hicieron en menos de 6 días.
+    // Una vencida la vuelve a mandar quien gestiona el personal.
+    if (invite.expires_at && new Date(invite.expires_at) < new Date()) {
+      return json({ valid: false, error: "expired" });
+    }
 
     // ─── action: status ───
     if (action === "status") {

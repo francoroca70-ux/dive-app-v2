@@ -34,4 +34,24 @@ chk('mail distinto → el código que la app ya traduce', /return json\(\{ error
 chk('el rol sale de la invitación, nunca del pedido', /role: invite\.role/.test(src) && !/const \{[^}]*\brole\b[^}]*\} = body/.test(src));
 chk('el centro sale de la invitación, nunca del pedido', /org_id: invite\.org_id/.test(src) && !/const \{[^}]*\borg_?[iI]d\b[^}]*\} = body/.test(src));
 
+// ─── Vencimiento (09/12) ───
+// `expires_at` existía desde el principio y nadie lo miraba: un link servía
+// para siempre. Se corta en la función, antes de status Y de accept.
+const iBusca=src.indexOf('.eq("token", token)');
+const iVence=src.indexOf('new Date(invite.expires_at) < new Date()');
+const iStatus=src.indexOf('if (action === "status")');
+chk('la función lee expires_at de la invitación', /location_id, accepted, expires_at"\)/.test(src));
+chk('una vencida se corta antes de status y de accept', iVence>iBusca && iStatus>iVence && iAccept>iVence);
+chk('y contesta expired, no not_found', /return json\(\{ valid: false, error: "expired" \}\)/.test(src));
+chk('una vencida no cuenta como pendiente al registrarse', /\.gt\("expires_at", new Date\(\)\.toISOString\(\)\)/.test(src));
+
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const lista=html.slice(html.indexOf('async function loadPendingInvites()'), html.indexOf('async function copyInviteLink('));
+chk('la lista de pendientes marca las vencidas', /estaVencida\(inv\)/.test(lista) && /crew_status_expired_badge/.test(lista));
+chk('a una vencida no se le ofrece copiar el link muerto',
+  /estaVencida\(inv\)\s*\?\s*`<span[^`]*`\s*:\s*`[^`]*copyInviteLink/.test(lista));
+chk('el mail de la invitación se escapa', /\$\{escapeHtml\(inv\.email\)\}/.test(lista) && !/\$\{inv\.email\}/.test(lista));
+chk('los textos nuevos están en los dos idiomas',
+  ['crew_status_expired_badge','crew_invite_expired_hint','auth_invite_link_invalid'].every(k=>(html.match(new RegExp(k+": '",'g'))||[]).length===2));
+
 process.exit(fail);
