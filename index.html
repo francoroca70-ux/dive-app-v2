@@ -5537,7 +5537,8 @@ const TRANSLATIONS = {
     svc_warn_label: 'Warn me this many hours ahead',
     svc_warn_hint: 'Leave empty for automatic: 15% of the interval, never less than 5 hours. Raise it if your mechanic takes a while to book.',
     svc_home_title: 'Maintenance due', svc_engine_service: 'Engine service',
-    svc_compressor_filter: 'Compressor filter', svc_go_to_fleet: 'Open Fleet',
+    svc_compressor_filter: 'Compressor filter', svc_go_to_fleet: 'Open Fleet', svc_go_to_gear: 'Open Gear & Equipment',
+    svc_gear_due_today: 'Due today', svc_gear_due_in: 'Due in {d} days', svc_gear_due_in_1: 'Due tomorrow', svc_gear_overdue_by: 'Overdue by {d} days', svc_gear_overdue_by_1: 'Overdue by 1 day',
     svc_hours_left: '{h} h left', svc_overdue_by: '{h} h overdue', svc_due_now: 'due now',
     rd_ready: 'Ready',
     rw_signed_pending: 'Signed — waiting for signal',
@@ -6460,7 +6461,8 @@ const TRANSLATIONS = {
     svc_warn_label: 'Avisarme con esta anticipación (horas)',
     svc_warn_hint: 'Vacío = automático: 15% del intervalo, nunca menos de 5 horas. Subilo si conseguir mecánico te lleva tiempo.',
     svc_home_title: 'Mantenimiento por vencer', svc_engine_service: 'Service del motor',
-    svc_compressor_filter: 'Filtro del compresor', svc_go_to_fleet: 'Ir a Flota',
+    svc_compressor_filter: 'Filtro del compresor', svc_go_to_fleet: 'Ir a Flota', svc_go_to_gear: 'Ir a Equipo y Material',
+    svc_gear_due_today: 'Vence hoy', svc_gear_due_in: 'Vence en {d} días', svc_gear_due_in_1: 'Vence mañana', svc_gear_overdue_by: 'Vencido hace {d} días', svc_gear_overdue_by_1: 'Vencido hace 1 día',
     svc_hours_left: 'faltan {h} h', svc_overdue_by: 'vencido hace {h} h', svc_due_now: 'hay que hacerlo ahora',
     rd_ready: 'Listo',
     rw_signed_pending: 'Firmado — esperando señal',
@@ -10011,7 +10013,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-08a';
+const BUILD_WEB = '2026-12-08b';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -22623,30 +22625,99 @@ function serviceStatusText(st) {
 // Tarjeta del inicio. Sólo aparece si hay algo que avisar -- una pantalla de
 // inicio que felicita por lo que está bien es ruido, y el ruido hace que nadie
 // mire la pantalla cuando sí importa.
+// Qué services le importan a cada rol. Pedido por Fran el 08/12: un marinero
+// mira reguladores y no motores; capitán, maquinista, dueño y encargado miran
+// motores; instructores y divemasters, el equipo de buceo. Antes la tarjeta
+// mostraba motores y compresor a TODOS, y una tarjeta que avisa de lo que no
+// es tuyo enseña a no mirarla -- justo cuando trae lo que sí es tuyo.
+//
+// El compresor va a quien mira motores Y a quien mira equipo: lo opera el
+// barco y lo sufren los tanques. Un rol que no está en ninguna lista
+// (recepción, stewards, uno nuevo) no ve la tarjeta: callar es el default
+// seguro, y sumarlo es una línea acá.
+const SERVICES_QUE_VE_CADA_ROL = {
+  motores: ['owner', 'manager', 'captain', 'first_mate', 'engineer', 'bosun'],
+  equipo:  ['owner', 'manager', 'captain', 'first_mate', 'deckhand', 'bosun', 'instructor', 'divemaster']
+};
+function servicesQueVeElRol(role) {
+  const motores = SERVICES_QUE_VE_CADA_ROL.motores.includes(role);
+  const equipo = SERVICES_QUE_VE_CADA_ROL.equipo.includes(role);
+  return { motores, equipo, compresor: motores || equipo };
+}
+
+// El equipo se servicea por FECHA, no por horas, así que el aviso es en días.
+// 14 días: lo que tarda mandar un regulador al service y que vuelva, que es el
+// número que dio Fran. Antes el registro sólo marcaba en rojo el mismo día del
+// vencimiento -- un aviso que llega cuando ya no hay tiempo de reaccionar.
+const GEAR_AVISO_DIAS = 14;
+
+// Un solo lugar decide el estado de una pieza: lo usan la tarjeta del inicio y
+// el registro de equipo, para que no digan cosas distintas de la misma pieza.
+// Devuelve null si no hay nada que decir (sin fecha, o retirada / en
+// reparación: ya está fuera de uso o en el taller, avisar sería ruido).
+function estadoDeServiceDeEquipo(g, hoy) {
+  if (!g || !g.next_service_date) return null;
+  if (g.status === 'retired' || g.status === 'in_repair') return null;
+  hoy = hoy || fechaLocal();
+  const dias = Math.round((new Date(g.next_service_date + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
+  const state = dias < 0 ? 'overdue' : (dias <= GEAR_AVISO_DIAS ? 'due' : 'ok');
+  return { state, dias };
+}
+
+function textoDeServiceDeEquipo(st) {
+  if (!st) return '';
+  if (st.dias === 0) return t('svc_gear_due_today');
+  if (st.dias > 0) return st.dias === 1 ? t('svc_gear_due_in_1') : t('svc_gear_due_in').replace('{d}', st.dias);
+  const pasados = -st.dias;
+  return pasados === 1 ? t('svc_gear_overdue_by_1') : t('svc_gear_overdue_by').replace('{d}', pasados);
+}
+
+function abrirRegistroDeEquipo() {
+  showPage('gear');
+  goToRegistryFor();
+}
+
 async function buildMaintenanceDueHtml() {
   if (!currentOrgId) return '';
-  const [{ data: engines }, { data: compressors }] = await Promise.all([
-    sb.from('engines').select('id, name, current_hours, service_interval_hours, warn_hours, boats(name)').eq('org_id', currentOrgId),
-    sb.from('compressors').select('id, name, current_hours, filter_interval_hours, warn_hours, boats(name), locations(name)').eq('org_id', currentOrgId)
+  const ve = servicesQueVeElRol(currentUserRole);
+  if (!ve.motores && !ve.equipo) return '';
+  const hoy = fechaLocal();
+  const limite = fechaLocal(new Date(new Date(hoy + 'T12:00:00').getTime() + GEAR_AVISO_DIAS * 86400000));
+  const nada = Promise.resolve({ data: [] });
+  // Sólo se pide lo que el rol va a ver: no tiene sentido un viaje a la red
+  // por motores para alguien a quien no se le van a mostrar.
+  const [{ data: engines }, { data: compressors }, { data: gear }] = await Promise.all([
+    ve.motores ? sb.from('engines').select('id, name, current_hours, service_interval_hours, warn_hours, boats(name)').eq('org_id', currentOrgId) : nada,
+    ve.compresor ? sb.from('compressors').select('id, name, current_hours, filter_interval_hours, warn_hours, boats(name), locations(name)').eq('org_id', currentOrgId) : nada,
+    ve.equipo ? sb.from('gear').select('id, name, category, status, next_service_date, locations(name)').eq('org_id', currentOrgId).lte('next_service_date', limite) : nada
   ]);
 
   const filas = [];
   (engines || []).forEach(e => {
     const st = serviceStatus(e.current_hours, e.service_interval_hours, e.warn_hours);
     if (!st || st.state === 'ok') return;
-    filas.push({ st, nombre: e.name, contexto: e.boats?.name || '', que: t('svc_engine_service') });
+    filas.push({ st, nombre: e.name, contexto: e.boats?.name || '', que: t('svc_engine_service'), texto: serviceStatusText(st), destino: 'fleet' });
   });
   (compressors || []).forEach(c => {
     const st = serviceStatus(c.current_hours, c.filter_interval_hours, c.warn_hours);
     if (!st || st.state === 'ok') return;
-    filas.push({ st, nombre: c.name, contexto: c.boats?.name || c.locations?.name || '', que: t('svc_compressor_filter') });
+    filas.push({ st, nombre: c.name, contexto: c.boats?.name || c.locations?.name || '', que: t('svc_compressor_filter'), texto: serviceStatusText(st), destino: 'fleet' });
+  });
+  (gear || []).forEach(g => {
+    const st = estadoDeServiceDeEquipo(g, hoy);
+    if (!st || st.state === 'ok') return;
+    filas.push({ st, nombre: g.name, contexto: g.locations?.name || '', que: trGearCategory(g.category), texto: textoDeServiceDeEquipo(st), destino: 'gear' });
   });
 
   if (!filas.length) return '';
-  // Lo más vencido primero: es lo que hay que mirar antes de largar.
-  filas.sort((a, b) => a.st.remaining - b.st.remaining);
+  // Lo vencido primero: es lo que hay que mirar antes de largar. Dentro de
+  // cada grupo se conserva el orden (horas y días no se comparan entre sí).
+  const rango = { overdue: 0, due: 1 };
+  filas.sort((a, b) => rango[a.st.state] - rango[b.st.state]);
 
   const hayVencido = filas.some(f => f.st.state === 'overdue');
+  const hayFlota = filas.some(f => f.destino === 'fleet');
+  const hayEquipo = filas.some(f => f.destino === 'gear');
   return `<div class="card">
     <div class="card-section-title" style="margin-top:0;display:flex;align-items:center;gap:8px;">
       <span style="width:10px;height:10px;border-radius:50%;background:${SERVICE_STATE[hayVencido ? 'overdue' : 'due'].color};flex:none;"></span>
@@ -22658,10 +22729,11 @@ async function buildMaintenanceDueHtml() {
           <div class="p-name">${escapeHtml(f.nombre)}</div>
           <div style="font-size:0.78rem;color:var(--muted);">${escapeHtml(f.que)}${f.contexto ? ' · ' + escapeHtml(f.contexto) : ''}</div>
         </div>
-        <span style="color:${SERVICE_STATE[f.st.state].color};font-weight:600;font-size:0.82rem;white-space:nowrap;">${escapeHtml(serviceStatusText(f.st))}</span>
+        <span style="color:${SERVICE_STATE[f.st.state].color};font-weight:600;font-size:0.82rem;white-space:nowrap;">${escapeHtml(f.texto)}</span>
       </div>`).join('')}
-    <div style="margin-top:12px;">
-      <button class="btn-cancel" style="font-size:0.8rem;padding:6px 12px;" onclick="showPage('fleet')">${escapeHtml(t('svc_go_to_fleet'))}</button>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      ${hayFlota ? `<button class="btn-cancel" style="font-size:0.8rem;padding:6px 12px;" onclick="showPage('fleet')">${escapeHtml(t('svc_go_to_fleet'))}</button>` : ''}
+      ${hayEquipo ? `<button class="btn-cancel" style="font-size:0.8rem;padding:6px 12px;" onclick="abrirRegistroDeEquipo()">${escapeHtml(t('svc_go_to_gear'))}</button>` : ''}
     </div>
   </div>`;
 }
@@ -23274,18 +23346,23 @@ function renderGearRegistry(items) {
   }
   const today = fechaLocal();
   list.innerHTML = items.map(g => {
-    const dueSoon = g.next_service_date && g.next_service_date <= today;
+    // Ámbar antes del vencimiento, rojo vencido: la misma regla y los mismos
+    // colores que la tarjeta del inicio (estadoDeServiceDeEquipo).
+    const st = estadoDeServiceDeEquipo(g, today);
+    const aviso = st && st.state !== 'ok' ? st : null;
+    const colorAviso = aviso ? SERVICE_STATE[aviso.state].color : '';
+    const fondoAviso = aviso && aviso.state === 'overdue' ? 'rgba(229,62,62,0.12)' : 'rgba(239,159,39,0.14)';
     const statusColor = g.status === 'retired' ? 'var(--muted)' : g.status === 'in_repair' ? 'var(--warning)' : 'var(--success)';
     return `
     <div class="card" style="margin-bottom:12px;cursor:pointer;" onclick="openGearDetail('${g.id}')">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
         <div>
-          <h2 style="margin-bottom:2px;">${escapeHtml(g.name)}${dueSoon ? ` <span class="role-badge" style="background:rgba(229,62,62,0.12);color:var(--error);margin-left:6px;vertical-align:middle;">${t('gear_service_due')}</span>` : ''}</h2>
+          <h2 style="margin-bottom:2px;">${escapeHtml(g.name)}${aviso ? ` <span class="role-badge" style="background:${fondoAviso};color:${colorAviso};margin-left:6px;vertical-align:middle;">${escapeHtml(textoDeServiceDeEquipo(aviso))}</span>` : ''}</h2>
           <p style="font-size:0.8rem;color:var(--muted);">${escapeHtml(trGearCategory(g.category))}${g.size ? ' · ' + escapeHtml(g.size) : ''}${g.serial_number ? ' · SN ' + escapeHtml(g.serial_number) : ''}${g.locations?.name ? ' · ' + escapeHtml(g.locations.name) : ''}</p>
         </div>
         <span class="role-badge" style="background:rgba(0,0,0,0.06);color:${statusColor};">${gearRegistryStatusLabel(g.status)}</span>
       </div>
-      ${g.next_service_date ? `<p style="font-size:0.8rem;margin-top:8px;color:${dueSoon ? 'var(--error)' : 'var(--muted)'};">${t('gear_next_service_prefix')}${new Date(g.next_service_date + 'T12:00:00').toLocaleDateString(localeDeLaApp(), { month: 'short', day: 'numeric', year: 'numeric' })}${dueSoon ? t('gear_due_now') : ''}</p>` : ''}
+      ${g.next_service_date ? `<p style="font-size:0.8rem;margin-top:8px;color:${aviso ? colorAviso : 'var(--muted)'};">${t('gear_next_service_prefix')}${new Date(g.next_service_date + 'T12:00:00').toLocaleDateString(localeDeLaApp(), { month: 'short', day: 'numeric', year: 'numeric' })}</p>` : ''}
     </div>
   `;
   }).join('');
