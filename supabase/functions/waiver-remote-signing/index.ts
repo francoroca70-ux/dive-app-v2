@@ -11,6 +11,7 @@
 // SUPABASE_SERVICE_ROLE_KEY are automatically available to every edge function.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { linkDeFirmaVencido } from "../_shared/vencimiento.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -61,7 +62,17 @@ Deno.serve(async (req: Request) => {
     // Include `error` alongside `valid`/`reason` so every action (not just
     // `status`) fails safely on the client's generic `data?.error` check.
     if (!link) return json({ valid: false, error: "not_found", reason: "not_found" });
-    if (link.expires_at && new Date(link.expires_at) < new Date()) {
+    // Vencido se decide con la fecha ACTUAL de la salida, no con `expires_at`,
+    // que se fijó al crear el link: si la salida se reprogramó más tarde, el
+    // link tiene que seguir sirviendo (09/12, ver ../_shared/vencimiento.ts).
+    // Sólo si la salida no se encuentra se cae al valor guardado.
+    const { data: grupoDelLink } = await sb
+      .from("trip_groups").select("trips(trip_date)").eq("id", link.group_id).maybeSingle();
+    const fechaSalida = (grupoDelLink as any)?.trips?.trip_date as string | undefined;
+    const vencido = fechaSalida
+      ? linkDeFirmaVencido(fechaSalida)
+      : !!(link.expires_at && new Date(link.expires_at) < new Date());
+    if (vencido) {
       return json({ valid: false, error: "expired", reason: "expired" });
     }
 

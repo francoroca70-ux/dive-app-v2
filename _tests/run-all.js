@@ -102,6 +102,7 @@ const MINIMOS = {
   'exportar-todo.test.js':          66,
   'mails-solo-con-ids.test.js':     32,
   'aviso-de-services-por-rol.test.js': 41,
+  'link-de-firma-vence-con-la-salida.test.js': 18,
   'sin-vitrina-en-nativo.test.js':  60,
   'trip-archive.test.js':           43,
   'una-lista-vacia-no-miente.test.js': 55,

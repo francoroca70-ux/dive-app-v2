@@ -11,7 +11,7 @@
 // versión del 15/07: el rediseño del 05/08 nunca se había subido. El porqué
 // completo, en ../_shared/correo.ts.
 
-import { esc, json, corsHeaders, servicio, quienLlama, grupoDelCentro, linkDeFirmaDelGrupo, mandarMail, ORIGEN_DE_IMAGENES }
+import { esc, json, corsHeaders, servicio, quienLlama, grupoDelCentro, linkDeFirmaDelGrupo, linkDeFirmaVencido, mandarMail, ORIGEN_DE_IMAGENES }
   from "../_shared/correo.ts";
 
 Deno.serve(async (req: Request) => {
@@ -28,6 +28,9 @@ Deno.serve(async (req: Request) => {
     if (!grupo.contact_email) return json({ error: "no_contact_email" }, 422);
     // Una sola vez por grupo: si ya salió, no se repite aunque alguien insista.
     if (grupo.confirmation_sent_at) return json({ success: true, skipped: "already_sent" });
+    // Una reserva cargada después del viaje no se confirma: el mail diría «see
+    // you on…» de una fecha pasada, con un link de firma muerto.
+    if (linkDeFirmaVencido(salida.trip_date)) return json({ success: true, skipped: "trip_over" });
 
     const { data: org } = await sb.from("organizations").select("name, email, currency").eq("id", caller.orgId).maybeSingle();
     const centro = org?.name || "Your dive operator";

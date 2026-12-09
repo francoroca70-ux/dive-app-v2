@@ -24,6 +24,8 @@
 // y el link que le llegaba al huésped no abría.
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { vencimientoDelLinkDeFirma, linkDeFirmaVencido } from "./vencimiento.ts";
+export { linkDeFirmaVencido };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -100,6 +102,9 @@ export async function mandarMail(p: {
 
 // El link de firma de un grupo: el que ya tiene, o uno nuevo. Lo arma el
 // servidor, con el token de la base y el dominio público.
+// Devuelve el link, o null si no se pudo crear. Quien llama tiene que preguntar
+// ANTES `linkDeFirmaVencido(fechaSalida)`: mandar un link muerto es peor que no
+// mandar nada (el huésped lee «este link venció» en un mail que acaba de llegar).
 export async function linkDeFirmaDelGrupo(
   sb: SupabaseClient, grupo: { id: string; orgId: string; fechaSalida?: string | null },
 ): Promise<string | null> {
@@ -108,12 +113,9 @@ export async function linkDeFirmaDelGrupo(
   let token = existente?.token as string | undefined;
   if (!token) {
     token = crypto.randomUUID();
-    let expira: string | null = null;
-    if (grupo.fechaSalida) {
-      const d = new Date(grupo.fechaSalida + "T12:00:00");
-      d.setDate(d.getDate() + 3); // sigue sirviendo unos días después, por si se reprograma
-      expira = d.toISOString();
-    }
+    // Se guarda por compatibilidad; quien decide si sirve es
+    // vencimientoDelLinkDeFirma() con la fecha ACTUAL de la salida.
+    const expira = vencimientoDelLinkDeFirma(grupo.fechaSalida)?.toISOString() ?? null;
     const { error } = await sb.from("waiver_signing_links")
       .insert({ org_id: grupo.orgId, group_id: grupo.id, token, expires_at: expira });
     if (error) return null;

@@ -9,7 +9,7 @@
 // llamaba. Ahora busca todo en la base y exige que quien llama sea del centro.
 // El porqué completo, en ../_shared/correo.ts.
 
-import { esc, json, corsHeaders, servicio, quienLlama, grupoDelCentro, linkDeFirmaDelGrupo, mandarMail }
+import { esc, json, corsHeaders, servicio, quienLlama, grupoDelCentro, linkDeFirmaDelGrupo, linkDeFirmaVencido, mandarMail }
   from "../_shared/correo.ts";
 
 Deno.serve(async (req: Request) => {
@@ -30,6 +30,10 @@ Deno.serve(async (req: Request) => {
     const { data: huesped } = await sb.from("participants")
       .select("full_name, group_id").eq("id", participantId || "").maybeSingle();
     if (!huesped || huesped.group_id !== grupo.id) return json({ error: "participant_not_in_group" }, 403);
+
+    // Una salida que ya pasó (más los días de gracia) no admite firma: el mail
+    // llevaría un link muerto. 409 y la app lo dice en el botón.
+    if (linkDeFirmaVencido(salida.trip_date)) return json({ error: "trip_over" }, 409);
 
     const link = await linkDeFirmaDelGrupo(sb, { id: grupo.id, orgId: caller.orgId, fechaSalida: salida.trip_date });
     if (!link) return json({ error: "signing_link_failed" }, 500);

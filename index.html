@@ -5600,7 +5600,7 @@ const TRANSLATIONS = {
     wv_remote_status_desc: "Everyone in a booking group shares one link — see who's signed before arriving and who's still missing something.",
     wv_copy_link: 'Copy link', wv_copy_link_manual: 'Copy this waiver signing link:',
     wv_group_missing_prefix: 'Missing:', wv_group_all_signed: 'All guests signed',
-    wv_remind_btn: 'Remind', wv_remind_sent: 'Sent', wv_remind_failed: 'Failed — try again', wv_remind_no_email: 'No contact email on file',
+    wv_remind_btn: 'Remind', wv_remind_sent: 'Sent', wv_remind_failed: 'Failed — try again', wv_remind_trip_over: 'Trip already over', wv_remind_no_email: 'No contact email on file',
     wv_unknown_guest: 'Unknown guest', wv_paper: 'Paper', wv_digital: 'Digital',
     wv_no_waivers_week: 'No waivers signed this week.', wv_no_waivers_date: 'No waivers signed on this date.',
     wv_no_records_date: 'Nothing found for that date.',
@@ -6524,7 +6524,7 @@ const TRANSLATIONS = {
     wv_remote_status_desc: 'Todos en un grupo de reserva comparten un mismo link — acá se ve quién firmó antes de llegar y a quién le falta algo.',
     wv_copy_link: 'Copiar link', wv_copy_link_manual: 'Copia este link de firma de formulario:',
     wv_group_missing_prefix: 'Falta:', wv_group_all_signed: 'Todos los huéspedes firmaron',
-    wv_remind_btn: 'Recordar', wv_remind_sent: 'Enviado', wv_remind_failed: 'Falló — reintentar', wv_remind_no_email: 'No hay email de contacto registrado',
+    wv_remind_btn: 'Recordar', wv_remind_sent: 'Enviado', wv_remind_failed: 'Falló — reintentar', wv_remind_trip_over: 'La salida ya pasó', wv_remind_no_email: 'No hay email de contacto registrado',
     wv_unknown_guest: 'Huésped desconocido', wv_paper: 'Papel', wv_digital: 'Digital',
     wv_no_waivers_week: 'No hay formularios firmados esta semana.', wv_no_waivers_date: 'No hay formularios firmados en esta fecha.',
     wv_no_records_date: 'No se encontró nada para esa fecha.',
@@ -10013,7 +10013,7 @@ async function checkCrewNotifications() {
 // La regla 5 de CLAUDE.md sigue igual: este número y el `CACHE_VERSION` de
 // `sw.js` suben juntos, y `sin-vitrina-en-nativo.test.js` falla si uno se
 // queda atrás.
-const BUILD_WEB = '2026-12-08b';
+const BUILD_WEB = '2026-12-09a';
 
 // Se pinta en Configuración, abajo de todo. Se llama al arrancar y después de
 // cada cambio de idioma, porque la etiqueta se traduce y el número no.
@@ -13199,6 +13199,10 @@ async function getOrCreateWaiverSigningLink(groupId, tripDate) {
     if (existing?.token) return buildWaiverSigningUrl(existing.token);
 
     const token = crypto.randomUUID();
+    // `expires_at` es informativo desde el 09/12: si el link sirve lo decide
+    // waiver-remote-signing con la fecha ACTUAL de la salida
+    // (supabase/functions/_shared/vencimiento.ts), así una salida reprogramada
+    // no deja el link vencido.
     let expiresAt = null;
     if (tripDate) {
       const d = new Date(tripDate + 'T12:00:00');
@@ -15162,7 +15166,11 @@ async function remindWaiverGuest(groupId, participantId, btnEl) {
       body: { groupId, participantId }
     });
     if (error) console.warn('Waiver reminder failed:', error);
-    btnEl.textContent = error ? t('wv_remind_failed') : t('wv_remind_sent');
+    // 409 = la salida ya pasó (09/12): la función no manda un link de firma
+    // muerto. Decir «falló, reintentar» invitaría a reintentar algo que no va
+    // a andar nunca.
+    const salidaPasada = !!(error && error.context && error.context.status === 409);
+    btnEl.textContent = !error ? t('wv_remind_sent') : (salidaPasada ? t('wv_remind_trip_over') : t('wv_remind_failed'));
   } catch (e) {
     console.warn('Waiver reminder failed:', e);
     btnEl.textContent = t('wv_remind_failed');
