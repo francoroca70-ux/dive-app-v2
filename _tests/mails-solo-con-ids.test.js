@@ -48,7 +48,8 @@ for(const f of FUNCIONES){
   chk(f+': no toma del pedido un destinatario ni un link',!/const \{[^}]*\b(to|waiverLink|inviteUrl)\b[^}]*\} = /.test(src));
   chk(f+': compara el centro del dato con el de quien llama',/caller\.orgId/.test(src));
   // Todo lo que va al HTML: o pasa por esc(), o es algo armado acá ya escapado.
-  const YA_SEGUROS=/^(esc\(|orgLabel|roleLabel|inviteUrl|ORIGEN_DE_IMAGENES|detailRows|waiverSection|orgEmail \?)/;
+  // pieConBannerDeSevenSeas(): HTML fijo de correo.ts, sin ningún dato de afuera.
+  const YA_SEGUROS=/^(esc\(|orgLabel|roleLabel|inviteUrl|ORIGEN_DE_IMAGENES|detailRows|waiverSection|orgEmail \?|pieConBannerDeSevenSeas\(\))/;
   const tramosHtml=[...src.matchAll(/`([\s\S]*?)`/g)].map(m=>m[1]).filter(t=>/<(p|td|h1|h2|a|div)\b/.test(t));
   const crudos=tramosHtml.flatMap(t=>[...t.matchAll(/\$\{\s*([^}]+)\}/g)].map(m=>m[1].trim())).filter(e=>!YA_SEGUROS.test(e));
   chk(f+': nada entra crudo al HTML del mail',crudos.length===0,crudos.join(' | '));
@@ -92,6 +93,18 @@ chk('ningún link de firma o invitación se arma con window.location',
     invocados.length===1 && invocados[0][0]==='send-waiver-reminder' && JSON.stringify(invocados[0][1])===JSON.stringify({groupId:'g-1',participantId:'p-1'}),
     JSON.stringify(invocados));
   chk('el link de firma sale del dominio público',window.__t.firma('tok')==='https://www.sevenseasops.com/index.html?waiver=tok');
+
+  // ─── Marca: qué mail es de Seven Seas y cuál es del centro (10/12) ───
+  // La invitación es de Seven Seas: banner y contact@ (que muestra el logo).
+  // Lo que recibe un huésped es del centro: ni banner ni nuestra casilla.
+  const inv=leer('send-staff-invite/index.ts');
+  chk('la invitación lleva el banner de Seven Seas',/\$\{pieConBannerDeSevenSeas\(\)\}/.test(inv));
+  chk('y sale de la casilla de Seven Seas',/desde: REMITENTE_SEVEN_SEAS/.test(inv));
+  for (const f of ['send-booking-confirmation/index.ts','send-waiver-reminder/index.ts']){
+    const s=leer(f);
+    chk(f+': al huésped le escribe el centro, sin nuestra marca',!/pieConBannerDeSevenSeas|REMITENTE_SEVEN_SEAS/.test(s));
+  }
+  chk('el banner existe en assets',fs.existsSync(path.join(RAIZ,'assets','email-banner.png')));
   console.log('\n'+corridas+' corridas, '+fail+' fallos');
   process.exit(fail);
 } catch(e){ console.log('FAIL  excepción: '+e.message); console.log(e.stack); process.exit(1); } })();

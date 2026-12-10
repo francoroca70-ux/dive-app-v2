@@ -100,7 +100,7 @@ const MINIMOS = {
   'sin-red-no-espera.test.js':      22,
   'lectura-con-plazo.test.js':      24,
   'exportar-todo.test.js':          66,
-  'mails-solo-con-ids.test.js':     32,
+  'mails-solo-con-ids.test.js':     37,
   'aviso-de-services-por-rol.test.js': 41,
   'link-de-firma-vence-con-la-salida.test.js': 18,
   'invitacion-solo-para-el-mail-invitado.test.js': 17,

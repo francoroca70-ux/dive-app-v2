@@ -12,7 +12,7 @@
 // rediseño del 05/08 nunca se había subido. El porqué completo, en
 // ../_shared/correo.ts.
 
-import { esc, json, corsHeaders, servicio, quienLlama, mandarMail, APP_PUBLICA, ORIGEN_DE_IMAGENES }
+import { esc, json, corsHeaders, servicio, quienLlama, mandarMail, APP_PUBLICA, ORIGEN_DE_IMAGENES, REMITENTE_SEVEN_SEAS, pieConBannerDeSevenSeas }
   from "../_shared/correo.ts";
 
 const PUEDEN_INVITAR = ["owner", "manager"];
@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
             <td style="padding:18px 32px;border-top:1px solid #eef2f6;">
               <p style="margin:0;font-size:12px;color:#8a99ab;">This invite was sent by ${orgLabel} via Seven Seas.</p>
             </td>
-          </tr>
+          </tr>${pieConBannerDeSevenSeas()}
         </table>
       </td>
     </tr>
@@ -112,7 +112,10 @@ Deno.serve(async (req: Request) => {
       para: inv.email,
       asunto: `You're invited to join ${centro}`,
       html,
-      deParte: centro,
+      // La invitación es de Seven Seas (10/12): sale de contact@, que muestra
+      // el logo en Gmail, con el centro en el nombre para que se reconozca.
+      deParte: `${centro} via Seven Seas`,
+      desde: REMITENTE_SEVEN_SEAS,
     });
   } catch (err) {
     return json({ error: (err as Error).message }, 500);

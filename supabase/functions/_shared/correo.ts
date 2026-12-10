@@ -77,8 +77,31 @@ export async function quienLlama(req: Request, sb: SupabaseClient): Promise<Quie
   return { userId: data.user.id, orgId: staff.org_id, role: staff.role || "" };
 }
 
+// Desde qué casilla sale un mail que es DE Seven Seas, no de un centro (10/12,
+// decidido por Fran). `contact@` es una cuenta de Google Workspace con el logo
+// como foto de perfil, así que Gmail lo muestra junto al remitente. Los mails
+// al huésped (confirmación, recordatorio) NO salen de acá: son del centro, y
+// salen de FROM_EMAIL con el nombre del centro, sin nuestra marca.
+export const REMITENTE_SEVEN_SEAS = "contact@sevenseasops.com";
+
+// El pie con el banner de Seven Seas, para los mails que son de Seven Seas.
+// Es una imagen porque Gmail no carga tipografías web; el alt dice lo mismo
+// para quien tenga las imágenes bloqueadas. Fuente: assets/email-banner.png
+// (1200×240, se muestra a 600 para que se vea nítido en pantallas densas).
+export function pieConBannerDeSevenSeas(): string {
+  return `
+          <tr>
+            <td align="center" style="padding:0;border-top:1px solid #eef2f6;">
+              <a href="https://www.sevenseasops.com" style="text-decoration:none;">
+                <img src="${ORIGEN_DE_IMAGENES}/assets/email-banner.png" width="560" alt="Seven Seas Operations — Bookings, crew, gear, checklists and waivers, run from the boat. sevenseasops.com" style="display:block;width:100%;max-width:560px;height:auto;border:0;">
+              </a>
+            </td>
+          </tr>`;
+}
+
 export async function mandarMail(p: {
   para: string; asunto: string; html: string; deParte: string; responderA?: string | null;
+  desde?: string;
 }): Promise<Response> {
   if (!RESEND_API_KEY) return json({ error: "RESEND_API_KEY secret is not set" }, 500);
   // El nombre del remitente es el del centro: se saca lo que podría romper el
@@ -88,7 +111,7 @@ export async function mandarMail(p: {
     method: "POST",
     headers: { "Authorization": `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: `${nombre} <${FROM_EMAIL}>`,
+      from: `${nombre} <${p.desde || FROM_EMAIL}>`,
       to: [p.para],
       reply_to: p.responderA || undefined,
       subject: p.asunto.replace(/[\r\n]/g, " "),
