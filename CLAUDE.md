@@ -143,7 +143,10 @@ Es la respuesta mecánica al error más caro del proyecto —leer una nota en ve
 medir, cuatro veces—.
 
 **Cuándo: al abrir la primera sesión del día.** Un health check, no una hora
-fija. **No se puede programar**: las tareas programadas corren en la nube y no
+fija. **Y en la misma apertura, el paneo del correo** (skill
+`seven-seas-correo`, pedido por Fran el 10/12): qué llegó, una respuesta
+propuesta para cada mail de una persona, y la llamada a la agenda si se
+confirmó una. **No se manda ni se agenda nada sin su «sí» para eso.** **No se puede programar**: las tareas programadas corren en la nube y no
 llegan al disco de Fran, así que una corrida automática devolvería hallazgos
 inventados. Si ya se corrió hoy, no se repite.
 
