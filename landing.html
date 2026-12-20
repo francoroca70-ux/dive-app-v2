@@ -160,7 +160,7 @@ nav {
 .btn-nav:hover { background: var(--teal2) !important; }
 
 /* Ocho ítems en castellano no entran en una ventana angosta: se aprietan acá
-   hasta los 960px, donde el menú se oculta entero. Medido de 961 a 1440. */
+   hasta los 960px, donde pasa a un botón. Medido de 961 a 1440. */
 .nav-links a { white-space: nowrap; }
 @media (max-width: 1400px) { .nav-links { gap: 1.15rem; } }
 @media (max-width: 1260px) {
@@ -171,6 +171,7 @@ nav {
 @media (max-width: 1150px) { .nav-logo-wordmark { display: none; } }
 @media (max-width: 1010px) { .nav-links { gap: 0.5rem; } }
 @media (max-width: 960px) { .nav-logo-wordmark { display: block; } }
+.nav-toggle { display: none; }
 /* ─── HERO ─── */
 .hero {
   /* The 100px top padding was sized for a 64px nav alone. With the
@@ -582,7 +583,32 @@ footer {
   .who-grid { grid-template-columns: repeat(2, 1fr); }
   .pricing-grid { grid-template-columns: 1fr; max-width: 440px; margin: 52px auto 0; }
   .enterprise-row { flex-direction: column; gap: 20px; text-align: center; }
+  /* El mismo menú, en un panel que baja con el botón. Son los MISMOS enlaces:
+     no hay una segunda lista que haya que acordarse de actualizar. */
+  .nav-toggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; margin-right: -10px;
+    background: none; border: 0; border-radius: 8px; color: var(--white); cursor: pointer;
+  }
+  .nav-toggle:focus-visible { outline: 2px solid var(--teal); }
+  .nav-toggle .x, .nav-toggle[aria-expanded="true"] .barras { display: none; }
+  .nav-toggle[aria-expanded="true"] .x { display: block; }
   .nav-links { display: none; }
+  .nav-links.abierto {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0;
+    position: absolute; top: 100%; left: 0; right: 0;
+    padding: 8px 5% 22px; background: var(--navy);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 24px 40px rgba(0,0,0,0.45);
+    max-height: calc(100vh - var(--fbar-h) - 64px); max-height: calc(100dvh - var(--fbar-h) - 64px); overflow-y: auto;
+  }
+  .nav-links.abierto a:not(.btn-nav) {
+    padding: 13px 0; font-size: 1rem; color: rgba(255,255,255,0.88);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .nav-links.abierto .lang-switcher { padding: 16px 0; gap: 8px; }
+  .nav-links.abierto .lang-btn { min-width: 56px; min-height: 44px; font-size: 0.9rem; }
+  .nav-links.abierto .btn-nav { padding: 14px; font-size: 1rem !important; text-align: center; }
   /* Stack the Founding Fleet banner so the code never sits half off-screen
      next to the copy on a phone or a portrait tablet. */
   .founding-banner {
@@ -665,7 +691,11 @@ footer {
 <span class="nav-logo-badge"><img alt="" src="assets/logo-icon.png"/></span>
 <img alt="Seven Seas" class="nav-logo-wordmark" src="assets/logo-wordmark-white.png"/>
 </a>
-<div class="nav-links">
+<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+<svg class="barras" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+<svg class="x" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+<div class="nav-links" id="menu">
 <a data-i18n="ln182" href="#about">About us</a>
 <a data-i18n="ln1" href="#features">Features</a>
 <a data-i18n="ln2" href="#who">Who it's for</a>
@@ -1167,6 +1197,19 @@ function setLandingLang(lang) {
 })();
 </script>
 
+<script>
+/* Menú del celular: se cierra al elegir, al tocar afuera y con Escape. */
+(function () {
+  var boton = document.querySelector('.nav-toggle'), menu = document.getElementById('menu');
+  function abrir(si) { menu.classList.toggle('abierto', si); boton.setAttribute('aria-expanded', si); }
+  boton.addEventListener('click', function () { abrir(!menu.classList.contains('abierto')); });
+  menu.addEventListener('click', function (e) { if (e.target.closest('a')) abrir(false); });
+  document.addEventListener('click', function (e) { if (!e.target.closest('nav')) abrir(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && menu.classList.contains('abierto')) { abrir(false); boton.focus(); }
+  });
+})();
+</script>
 <script>
 /* Océano vivo — la superficie vista desde abajo, como la ve un buzo.
    WebGL 1 puro, sin librerías. Si algo falta, no hace nada y queda un cuadro fijo
